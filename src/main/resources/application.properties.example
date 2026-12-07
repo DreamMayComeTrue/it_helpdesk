@@ -33,14 +33,67 @@ fixdesk.voice-pin.max-length=8
 spring.mail.host=localhost
 spring.mail.port=1025
 
-# --- AI (Module 3) ---
+# --- AI model (Module 3) ---
+# false = the rule-based assessment only, without calling the model.
+ollama.enabled=true
+# Must point to this machine (localhost, 127.0.0.1 or [::1]); any other host turns the AI assessment off.
 ollama.url=http://localhost:11434
 ollama.model=llama3.2:3b
+# How long to wait for a reply, and for the connection, in milliseconds.
 ollama.timeout.ms=8000
+ollama.connect-timeout-ms=2000
+# true = the model answers without a reasoning step first.
+ollama.disable-thinking=true
+# Longest reply the model may write, in tokens.
+ollama.max-tokens=256
+# A larger reply is thrown away and the rules are used.
+ollama.max-response-bytes=65536
 
+# --- Triage and the ticket queue (Module 3); initial values, tune in testing ---
+# With fewer waiting tickets than this, the queue is shown in arrival order.
 triage.min-queue=2
+# Waiting time raises a ticket in the queue: points per hour, up to the maximum.
 triage.aging.points-per-hour=1
 triage.aging.max-points=20
+# Score needed for each priority. Below "medium" the priority is LOW.
+triage.bands.critical=80
+triage.bands.high=60
+triage.bands.medium=35
+# Waiting time after which a ticket turns amber, then red, by priority.
+# A ticket that is still being assessed uses the medium values.
+triage.waiting.critical-amber=15m
+triage.waiting.critical-red=30m
+triage.waiting.high-amber=1h
+triage.waiting.high-red=4h
+triage.waiting.medium-amber=4h
+triage.waiting.medium-red=1d
+triage.waiting.low-amber=1d
+triage.waiting.low-red=3d
+# Rule-based score: points added to the category weight.
+triage.rules.critical-location-points=10
+triage.rules.no-alternative-points=10
+# Words that hint at danger or at lost access. A word alone never makes a ticket urgent.
+triage.rules.danger-keywords=trapped,stuck,caught,fire,smoke,injured,bleeding,unconscious,electric shock
+triage.rules.access-keywords=lift,elevator,only access,wheelchair,locked out,cannot enter
+# Active reports at one location that count as a cluster.
+triage.urgency.cluster-min-reports=3
+# Lowest score of a life-safety ticket.
+triage.urgency.life-safety-min-score=90
+# Tickets still waiting for an assessment are picked up by a sweep:
+# how many per run, the pause between runs and the pause after start-up, in milliseconds.
+triage.sweep.batch-size=20
+triage.sweep.delay-ms=60000
+triage.sweep.initial-delay-ms=20000
+# What is sent to the model: how many open tickets for the duplicate check, and the longest description.
+triage.prompt.max-open-tickets=30
+triage.prompt.description-max-chars=2000
+
+# --- Incidents (Module 4); initial values, tune in testing ---
+# Tickets at the same location and in the same category are suggested as one incident
+# when each was reported within this many minutes of the newest one.
+incidents.suggest.window-minutes=120
+# Fewest tickets that make a suggestion.
+incidents.suggest.min-reports=2
 
 # --- Escalation and alerts (Module 5); initial values, tune in testing ---
 escalation.ack-timeout.life-safety.minutes=5
