@@ -651,6 +651,35 @@ class TicketControllerTest {
     }
 
     @Test
+    void withoutAPanelFromAnotherModuleThePageKeepsItsPlaceholdersAndIncludesNoFragment() throws Exception {
+        when(ticketService.get(USER, 7, "127.0.0.1")).thenReturn(ticketView("Projector will not turn on", "OPEN", false, false, false));
+
+        mvc.perform(get("/tickets/7").session(session(USER)))
+                .andExpect(status().isOk())
+                .andExpect(model().attributeDoesNotExist("workflowPanel", "triagePanel"))
+                .andExpect(content().string(containsString("Status history will appear here.")))
+                .andExpect(content().string(not(containsString("id=\"ticket-assessment\""))))
+                .andExpect(content().string(not(containsString("id=\"workflow-actions\""))))
+                .andExpect(content().string(not(containsString("id=\"workflow-timeline\""))));
+    }
+
+    @Test
+    void staffGetALinkBackToTheQueueInsteadOfMyTickets() throws Exception {
+        when(ticketService.get(TECH, 7, "127.0.0.1")).thenReturn(ticketView("Projector will not turn on", "OPEN", false, false, false));
+        when(ticketService.get(ADMIN, 7, "127.0.0.1")).thenReturn(ticketView("Projector will not turn on", "OPEN", false, false, false));
+        when(ticketService.get(USER, 7, "127.0.0.1")).thenReturn(ticketView("Projector will not turn on", "OPEN", false, false, false));
+
+        mvc.perform(get("/tickets/7").session(session(TECH)))
+                .andExpect(content().string(containsString("<a href=\"/triage/queue\">Back to the queue</a>")))
+                .andExpect(content().string(not(containsString("Back to My Tickets"))));
+        mvc.perform(get("/tickets/7").session(session(ADMIN)))
+                .andExpect(content().string(containsString("<a href=\"/triage/queue\">Back to the queue</a>")));
+        mvc.perform(get("/tickets/7").session(session(USER)))
+                .andExpect(content().string(containsString("Back to My Tickets")))
+                .andExpect(content().string(not(containsString("Back to the queue"))));
+    }
+
+    @Test
     void editAndCancelButtonsAppearOnlyWhenTheServiceAllowsThem() throws Exception {
         when(ticketService.get(USER, 7, "127.0.0.1")).thenReturn(ticketView("Projector will not turn on", "OPEN", false, true, true));
         mvc.perform(get("/tickets/7").session(session(USER)))

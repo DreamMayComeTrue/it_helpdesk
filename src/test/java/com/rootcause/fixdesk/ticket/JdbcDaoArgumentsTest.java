@@ -431,6 +431,16 @@ class JdbcDaoArgumentsTest {
     }
 
     @Test
+    void userLockByIdLocksTheOneRowOfThatUser() throws SQLException {
+        users.lockById(20);
+
+        Sent sent = query();
+        assertThat(sent.args()).containsExactly(20L);
+        assertThat(sent.sql()).isEqualTo("SELECT id FROM users WHERE id = ? FOR UPDATE");
+        mapperReadsOnlySelectedColumns(sent);
+    }
+
+    @Test
     void userFindDutySendsTheId() throws SQLException {
         users.findDuty(20);
 
@@ -469,5 +479,16 @@ class JdbcDaoArgumentsTest {
         assertThat(sent.args()).containsExactly("ON_LEAVE", 20L);
         assertThat(sent.sql()).contains("SET duty_status = ?, duty_updated_at = NOW()")
                 .contains("WHERE id = ? AND role IN ('TECHNICIAN', 'ADMIN') AND active = TRUE");
+    }
+
+    @Test
+    void userUpdateDutyStatusIfCurrentSendsNextIdExpectedAndIsGuardedOnTheCurrentStatus() {
+        users.updateDutyStatusIfCurrent(20, "ON_DUTY", "BUSY");
+
+        Sent sent = update();
+        // The new status for SET, then the id and the status it must still have for the WHERE clause.
+        assertThat(sent.args()).containsExactly("BUSY", 20L, "ON_DUTY");
+        assertThat(sent.sql()).contains("SET duty_status = ?, duty_updated_at = NOW()")
+                .contains("WHERE id = ? AND duty_status = ? AND role IN ('TECHNICIAN','ADMIN') AND active = TRUE");
     }
 }

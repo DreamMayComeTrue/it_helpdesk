@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/base :: layout(~{::title}, ~{::main})}">
+<head>
+  <title>New incident · FixDesk</title>
+</head>
+<body>
+<main>
+  <h1 class="h3 mb-3">New incident</h1>
+
+  <div class="row">
+    <div class="col-lg-8">
+      <form th:action="@{/incidents/new}" th:object="${form}" method="post" novalidate id="incident-form">
+        <input th:replace="~{layout/fragments :: csrf}">
+
+        <div class="alert alert-danger" role="alert" th:each="message : ${#fields.globalErrors()}"
+             th:text="${message}">Error</div>
+
+        <div class="mb-3">
+          <label for="title" class="form-label">Title</label>
+          <input type="text" id="title" class="form-control" th:field="*{title}" th:errorclass="is-invalid"
+                 maxlength="150" required>
+          <div class="form-text">What is broken, and where. For example "Wi-Fi down in Computer Lab 2".</div>
+          <div class="invalid-feedback" th:errors="*{title}"></div>
+        </div>
+
+        <div class="mb-3">
+          <label for="locationId" class="form-label">Location (optional)</label>
+          <select id="locationId" class="form-select" th:field="*{locationId}" th:errorclass="is-invalid">
+            <option value="">No single location</option>
+            <option th:each="location : ${options.locations}" th:value="${location.id}"
+                    th:text="${location.building} + ' - ' + ${location.name}">Block A - Computer Lab 1</option>
+          </select>
+          <div class="invalid-feedback" th:errors="*{locationId}"></div>
+        </div>
+
+        <!-- Present when the form was opened from a suggestion. The list cannot be changed here. -->
+        <div class="mb-3" id="selected-tickets" th:unless="${#lists.isEmpty(selectedTickets)}">
+          <p class="form-label mb-1">Tickets that will be linked</p>
+          <ul class="list-group">
+            <li class="list-group-item" th:each="ticket : ${selectedTickets}">
+              <input type="hidden" name="ticketIds" th:value="${ticket.id}">
+              <span class="text-body-secondary" th:text="'#' + ${ticket.id}">#3</span>
+              <span th:text="${ticket.title}">Title</span>
+            </li>
+          </ul>
+          <div class="form-text">More tickets can be linked, and wrong ones detached, on the incident page.</div>
+        </div>
+        <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('ticketIds')}" th:errors="*{ticketIds}"></div>
+
+        <button type="submit" class="btn btn-primary">Create incident</button>
+        <a class="btn btn-link" th:href="@{/incidents}">Back</a>
+      </form>
+    </div>
+  </div>
+</main>
+</body>
+</html>

@@ -9,6 +9,7 @@ import com.rootcause.fixdesk.security.SessionUser;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.propertyeditors.StringTrimmerEditor;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -41,9 +42,12 @@ public class TicketController {
             "formHasAlternative", TicketForm.HAS_ALTERNATIVE_REQUIRED);
 
     private final TicketService ticketService;
+    /** The parts of the ticket page that other modules supply; empty when none is present. */
+    private final ObjectProvider<TicketPagePanel> panels;
 
-    public TicketController(TicketService ticketService) {
+    public TicketController(TicketService ticketService, ObjectProvider<TicketPagePanel> panels) {
         this.ticketService = ticketService;
+        this.panels = panels;
     }
 
     /**
@@ -80,9 +84,20 @@ public class TicketController {
     @GetMapping("/tickets/{id}")
     public String detail(@PathVariable long id, @SessionAttribute(SessionUser.ATTR) SessionUser me,
                          HttpServletRequest request, Model model) {
-        model.addAttribute("ticket", ticketService.get(me, id, request.getRemoteAddr()));
+        String ip = request.getRemoteAddr();
+        model.addAttribute("ticket", ticketService.get(me, id, ip));
         model.addAttribute("cancelForm", new CancelForm());
+        addPanels(me, id, ip, model);
         return DETAIL_VIEW;
+    }
+
+    /**
+     * Adds what the other modules show on the ticket page. Call it only after
+     * {@link TicketService#get} has allowed the viewer. Merging keeps what is already
+     * in the model, so a form that came back with its errors in a redirect is not replaced.
+     */
+    private void addPanels(SessionUser me, long id, String ip, Model model) {
+        panels.orderedStream().forEach(panel -> model.mergeAttributes(panel.attributes(me, id, ip)));
     }
 
     // ---- create ----
@@ -177,12 +192,14 @@ public class TicketController {
     public String cancel(@PathVariable long id, @Valid @ModelAttribute("cancelForm") CancelForm form,
                          BindingResult errors, @SessionAttribute(SessionUser.ATTR) SessionUser me,
                          HttpServletRequest request, Model model, RedirectAttributes redirect) {
+        String ip = request.getRemoteAddr();
         if (errors.hasErrors()) {
-            model.addAttribute("ticket", ticketService.get(me, id, request.getRemoteAddr()));
+            model.addAttribute("ticket", ticketService.get(me, id, ip));
+            addPanels(me, id, ip, model);
             return DETAIL_VIEW;
         }
         try {
-            ticketService.cancel(me, id, form.getReason(), request.getRemoteAddr());
+            ticketService.cancel(me, id, form.getReason(), ip);
         } catch (TicketStateException e) {
             return backToTicket(id, e, redirect);
         }

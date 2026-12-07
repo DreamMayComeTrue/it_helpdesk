@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Module 3's part of the ticket page, for staff. The ticket page includes it like this:
+       <div th:replace="~{triage/ticket-panel :: assessment(${triagePanel})}"></div>
+     p is an AssessmentView. The reason comes from the model or from an admin: it is
+     always written with th:text. -->
+
+<div th:fragment="assessment(p)" class="card" id="assessment-card">
+  <div class="card-body">
+    <h2 class="h5">Assessment</h2>
+
+    <p class="text-body-secondary mb-0" id="assessment-pending" th:if="${p.pending()}">
+      This ticket is waiting for its first assessment. It can already be started.
+    </p>
+
+    <dl class="row mb-0" th:unless="${p.pending()}">
+      <dt class="col-sm-3">Priority</dt>
+      <dd class="col-sm-9" id="assessment-priority">
+        <span th:replace="~{ticket/fragments :: priorityBadge(${p.priority})}"></span>
+      </dd>
+
+      <dt class="col-sm-3">Score</dt>
+      <dd class="col-sm-9" id="assessment-score">
+        <span th:text="${p.score}">70</span>
+        <small class="text-body-secondary">of 100, without aging</small>
+      </dd>
+
+      <dt class="col-sm-3">Decided by</dt>
+      <dd class="col-sm-9" id="assessment-source">
+        <span th:replace="~{triage/fragments :: sourceBadge(${p.source})}"></span>
+      </dd>
+
+      <dt class="col-sm-3">Urgency</dt>
+      <dd class="col-sm-9" id="assessment-urgency">
+        <span th:replace="~{triage/fragments :: urgency(${p.urgencyLevel}, ${p.unverified})}"></span>
+        <span th:if="${p.urgencyLevel == null or p.urgencyLevel == 'NONE'}">None</span>
+        <span class="d-block form-text" th:if="${p.urgencyLevel == 'LIFE_SAFETY' and !p.unverified}">
+          Verified: the reporter ticked "in danger" and the text agrees.
+        </span>
+        <span class="d-block form-text" th:if="${p.urgencyLevel == 'LIFE_SAFETY' and p.unverified}">
+          Unverified: the reporter ticked "in danger" and the text does not confirm it. Treat it as real until checked.
+        </span>
+      </dd>
+
+      <dt class="col-sm-3">Reason</dt>
+      <dd class="col-sm-9 mb-0" id="assessment-reason"
+          th:text="${p.reason != null} ? ${p.reason} : 'No reason was recorded.'">Reason</dd>
+    </dl>
+
+    <div class="mt-3" id="assessment-decisions" th:unless="${#lists.isEmpty(p.decisions)}">
+      <h3 class="h6">Last decisions</h3>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead>
+          <tr>
+            <th scope="col">When</th>
+            <th scope="col">Priority</th>
+            <th scope="col">Score</th>
+            <th scope="col">Decided by</th>
+            <th scope="col">Reason</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr th:each="d : ${p.decisions}">
+            <td class="text-nowrap" th:text="${#temporals.format(d.createdAt, 'd MMM yyyy, HH:mm')}">1 Dec 2026, 09:00</td>
+            <td>
+              <span th:replace="~{ticket/fragments :: priorityBadge(${d.priority})}"></span>
+            </td>
+            <td th:text="${d.score}">70</td>
+            <td>
+              <span th:replace="~{triage/fragments :: sourceBadge(${d.source})}"></span>
+            </td>
+            <td th:text="${d.reason}">Reason</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/base :: layout(~{::title}, ~{::main})}">
+<head>
+  <title th:text="'Assign · Ticket #' + ${page.ticket.id} + ' · FixDesk'">Assign · FixDesk</title>
+</head>
+<body>
+<main th:with="t=${page.ticket}">
+  <p class="mb-2"><a th:href="@{/triage/queue}">Back to Ticket Queue</a></p>
+
+  <h1 class="h3 mb-3">Assign ticket</h1>
+
+  <section class="card mb-3" id="assign-ticket">
+    <div class="card-body">
+      <h2 class="h5">
+        <a th:href="@{/tickets/{id}(id=${t.id})}">
+          <span class="text-body-secondary" th:text="'#' + ${t.id}">#7</span>
+          <span th:text="${t.title}">Title</span>
+        </a>
+      </h2>
+      <dl class="row mb-0">
+        <dt class="col-sm-3">Status</dt>
+        <dd class="col-sm-9">
+          <span th:replace="~{ticket/fragments :: statusBadge(${t.status}, ${t.statusLabel()})}"></span>
+        </dd>
+
+        <dt class="col-sm-3">Priority</dt>
+        <dd class="col-sm-9">
+          <span th:replace="~{ticket/fragments :: priorityBadge(${t.priority})}"></span>
+          <span th:replace="~{triage/fragments :: urgency(${t.urgencyLevel}, false)}"></span>
+        </dd>
+
+        <dt class="col-sm-3">Category</dt>
+        <dd class="col-sm-9" th:text="${t.categoryName}">Network</dd>
+
+        <dt class="col-sm-3">Location</dt>
+        <dd class="col-sm-9" th:text="${t.locationLabel}">Block A - Computer Lab 2</dd>
+
+        <dt class="col-sm-3">Reported by</dt>
+        <dd class="col-sm-9" th:text="${t.reporterName}">Aina</dd>
+
+        <dt class="col-sm-3">Assigned to</dt>
+        <dd class="col-sm-9 mb-0" id="current-assignee"
+            th:text="${t.assigneeName != null} ? ${t.assigneeName} : 'Not assigned'">Not assigned</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section class="card mb-3" id="assign-form">
+    <div class="card-body">
+      <h2 class="h5">Technician</h2>
+
+      <p class="text-body-secondary mb-0" id="no-technicians" th:if="${#lists.isEmpty(page.technicians)}">
+        No technician is on duty or busy right now, so this ticket cannot be assigned.
+      </p>
+
+      <form th:unless="${#lists.isEmpty(page.technicians)}"
+            th:action="@{/triage/{id}/assign(id=${t.id})}" th:object="${assignForm}" method="post" novalidate>
+        <input th:replace="~{layout/fragments :: csrf}">
+
+        <div class="mb-3">
+          <label for="technicianId" class="form-label">Assign to</label>
+          <select id="technicianId" class="form-select" th:field="*{technicianId}" th:errorclass="is-invalid" required>
+            <option value="">Choose a technician</option>
+            <option th:each="technician : ${page.technicians}" th:value="${technician.id}"
+                    th:text="${technician.label()}">Farid Rahman (On duty, 1 open, 0 in progress)</option>
+          </select>
+          <div class="invalid-feedback" th:errors="*{technicianId}"></div>
+          <div class="form-text">
+            Technicians who are on duty or busy. The ticket stays open until the technician starts work.
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Assign</button>
+        <a class="btn btn-link" th:href="@{/triage/queue}">Back</a>
+      </form>
+    </div>
+  </section>
+</main>
+</body>
+</html>

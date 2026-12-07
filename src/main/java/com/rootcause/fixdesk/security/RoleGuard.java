@@ -47,7 +47,12 @@ public class RoleGuard implements HandlerInterceptor {
             rule("/tickets/mine", USER_ONLY),
             rule("/tickets/*/edit", USER_ONLY),
             rule("/tickets/*/cancel", USER_ONLY),
-            // Modules 4 and 5 add their /tickets/*/... rules here.
+            // Module 4: status changes on a ticket. Staff move it on; the reporter confirms, reopens and rates.
+            rule("/tickets/*/status", STAFF),
+            rule("/tickets/*/confirm", USER_ONLY),
+            rule("/tickets/*/reopen", USER_ONLY),
+            rule("/tickets/*/rate", USER_ONLY),
+            // Module 5 adds its /tickets/*/... rules here.
             // Module 3: AI triage and assignment
             rule("/triage/*/override", ADMIN_ONLY),
             rule("/triage/*/assign", ADMIN_ONLY),

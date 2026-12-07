@@ -95,7 +95,7 @@ public class TicketServiceImpl implements TicketService {
     @Override
     public TicketView get(SessionUser actor, long ticketId, String ip) {
         Ticket ticket = load(ticketId);
-        if (!ownershipChecker.canAccessTicket(actor, ticket.reporterId(), ticket.assigneeId())) {
+        if (!ownershipChecker.canViewTicket(actor, ticket.reporterId(), ticket.assigneeId(), ticket.status())) {
             denied(actor, ticketId, "view", ip);
         }
         boolean owner = actor.role() == Role.USER && actor.id() == ticket.reporterId();
@@ -203,7 +203,8 @@ public class TicketServiceImpl implements TicketService {
         }
         ticketDao.insertStatusHistory(ticketId, from, TicketStatus.CANCELLED.name(), actor.id(), reason);
         auditService.log(actor.id(), "TICKET_CANCELLED", ENTITY, ticketId, "from " + from, ip);
-        // Module 4/5: notify the assignee, and return a BUSY technician with no ticket left to ON_DUTY.
+        // Module 4 listens after the commit and returns a BUSY technician with no ticket left to ON_DUTY.
+        events.publishEvent(new TicketCancelledEvent(ticketId, actor.id(), from, ticket.assigneeId()));
     }
 
     private Ticket load(long ticketId) {

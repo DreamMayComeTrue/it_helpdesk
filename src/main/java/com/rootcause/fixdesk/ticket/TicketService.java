@@ -32,7 +32,8 @@ public interface TicketService {
     List<TicketSummary> listMine(SessionUser actor, TicketStatus filterOrNull);
 
     /**
-     * One ticket for its reporter, its assigned technician or an admin.
+     * One ticket for its reporter, its assigned technician or an admin. A technician
+     * may also open an OPEN ticket that nobody is assigned to (the shared queue).
      *
      * @param ip the caller's address, recorded when the attempt is refused
      * @throws com.rootcause.fixdesk.common.NotFoundException  when the ticket does not exist
@@ -65,7 +66,8 @@ public interface TicketService {
     boolean update(SessionUser actor, long ticketId, TicketEditForm form, String ip);
 
     /**
-     * The reporter cancels an OPEN or IN_PROGRESS ticket. Tickets are never deleted.
+     * The reporter cancels an OPEN or IN_PROGRESS ticket and announces it with a
+     * {@link TicketCancelledEvent}. Tickets are never deleted.
      *
      * @param reasonOrNull kept in the status history; blank counts as no reason
      * @throws TicketStateException when the ticket can no longer be cancelled

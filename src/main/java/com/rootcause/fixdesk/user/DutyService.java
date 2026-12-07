@@ -38,4 +38,24 @@ public interface DutyService {
      * @throws com.rootcause.fixdesk.common.NotFoundException  when the target is not an active staff member
      */
     void setFor(SessionUser actor, long targetUserId, DutyStatus status, String ip);
+
+    // ---- changes that follow from ticket work (Module 4). Internal: never mapped to a URL, so no role check. ----
+
+    /**
+     * Work on a ticket started or started again: the staff member goes from ON_DUTY
+     * to BUSY. Any other status (OFF_DUTY, ON_LEAVE, already BUSY) is left as it is.
+     *
+     * @param actorId  who caused the change, or null for the system
+     * @param ticketId the ticket the work is on, recorded in the audit detail
+     * @return true when the status changed (audited); false when it was not ON_DUTY
+     */
+    boolean markBusyForWork(long staffId, Long actorId, long ticketId, String ip);
+
+    /**
+     * The staff member's last ticket in progress was resolved or cancelled: BUSY goes
+     * back to ON_DUTY. The caller has checked that no IN_PROGRESS ticket is left.
+     *
+     * @return true when the status changed (audited); false when it was not BUSY
+     */
+    boolean releaseAfterWork(long staffId, Long actorId, long ticketId, String ip);
 }

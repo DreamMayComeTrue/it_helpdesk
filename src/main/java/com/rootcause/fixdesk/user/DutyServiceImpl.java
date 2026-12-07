@@ -49,6 +49,30 @@ public class DutyServiceImpl implements DutyService {
         change(actor, targetUserId, status, ip);
     }
 
+    @Override
+    public boolean markBusyForWork(long staffId, Long actorId, long ticketId, String ip) {
+        return changeForWork(staffId, DutyStatus.ON_DUTY, DutyStatus.BUSY, actorId, ticketId, ip);
+    }
+
+    @Override
+    public boolean releaseAfterWork(long staffId, Long actorId, long ticketId, String ip) {
+        return changeForWork(staffId, DutyStatus.BUSY, DutyStatus.ON_DUTY, actorId, ticketId, ip);
+    }
+
+    /**
+     * The UPDATE changes the row only while the status is still {@code expected}, so a
+     * status somebody chose themselves (OFF_DUTY, ON_LEAVE) is never overwritten.
+     */
+    private boolean changeForWork(long staffId, DutyStatus expected, DutyStatus next, Long actorId,
+                                  long ticketId, String ip) {
+        if (userDao.updateDutyStatusIfCurrent(staffId, expected.name(), next.name()) == 0) {
+            return false;
+        }
+        auditService.log(actorId, "DUTY_STATUS_AUTO", "USER", staffId,
+                expected.name() + " -> " + next.name() + ", ticket " + ticketId, ip);
+        return true;
+    }
+
     private void change(SessionUser actor, long targetId, DutyStatus status, String ip) {
         if (status == null) {
             throw new IllegalArgumentException("No duty status chosen");

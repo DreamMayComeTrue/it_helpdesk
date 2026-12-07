@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/base :: layout(~{::title}, ~{::main})}">
+<head>
+  <title>Ticket Queue · FixDesk</title>
+</head>
+<body>
+<main>
+  <h1 class="h3 mb-3">Ticket Queue</h1>
+
+  <p class="text-body-secondary">
+    Urgent tickets come first, then the highest score, then the oldest. The score rises a little while a ticket waits.
+    The waiting badge turns amber and then red, sooner for a higher priority.
+  </p>
+
+  <!-- ===== Waiting ===== -->
+  <section class="mb-4" id="queue-waiting">
+    <h2 class="h5">Waiting</h2>
+
+    <p class="text-body-secondary" id="arrival-order"
+       th:if="${!queue.ranked and !#lists.isEmpty(queue.waiting)}">Shown in arrival order.</p>
+
+    <div class="card" th:if="${#lists.isEmpty(queue.waiting)}">
+      <div class="card-body text-center py-4">
+        <p class="mb-0">No tickets are waiting.</p>
+      </div>
+    </div>
+
+    <div class="table-responsive" th:unless="${#lists.isEmpty(queue.waiting)}">
+      <table class="table table-hover align-middle" id="waiting-tickets">
+        <thead>
+        <tr>
+          <th scope="col">Rank</th>
+          <th scope="col">Waiting</th>
+          <th scope="col">Ticket</th>
+          <th scope="col">Location</th>
+          <th scope="col">Category</th>
+          <th scope="col">Priority</th>
+          <th scope="col">Score</th>
+          <th scope="col">Source</th>
+          <th scope="col">Urgency</th>
+          <th scope="col">Reason</th>
+          <th scope="col">Assigned to</th>
+          <th scope="col">Actions</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="row, position : ${queue.waiting}" th:with="t=${row.ticket}">
+          <td th:text="${position.count}">1</td>
+          <td>
+            <span th:replace="~{triage/fragments :: waitingBadge(${row.colour}, ${row.waitingText})}"></span>
+          </td>
+          <td>
+            <a th:href="@{/tickets/{id}(id=${t.id})}">
+              <span class="text-body-secondary" th:text="'#' + ${t.id}">#1</span>
+              <span th:text="${t.title}">Title</span>
+            </a>
+          </td>
+          <td th:text="${t.locationLabel()}">Block A - Computer Lab 2</td>
+          <td th:text="${t.categoryName}">Network</td>
+          <td>
+            <span th:replace="~{ticket/fragments :: priorityBadge(${t.priority})}"></span>
+          </td>
+          <td>
+            <span th:text="${row.effectiveScore}">73</span>
+            <small class="text-body-secondary text-nowrap" th:if="${row.agingPoints > 0}"
+                   th:text="'+' + ${row.agingPoints} + ' aging'">+3 aging</small>
+          </td>
+          <td>
+            <span th:replace="~{triage/fragments :: sourceBadge(${t.prioritySource})}"></span>
+          </td>
+          <td>
+            <span th:replace="~{triage/fragments :: urgency(${t.urgencyLevel}, ${row.unverified})}"></span>
+          </td>
+          <td>
+            <!-- Text from the model or from an admin: always escaped, also inside the tooltip. -->
+            <span class="d-inline-block text-truncate align-bottom" style="max-width: 14rem"
+                  th:if="${t.reason != null}" th:title="${t.reason}" th:text="${t.reason}">Reason</span>
+          </td>
+          <td th:text="${t.assigneeName != null} ? ${t.assigneeName} : 'Not assigned'">Not assigned</td>
+          <td>
+            <div class="d-flex flex-wrap gap-1">
+              <!-- The same route as "Start work" on the ticket page; the service checks the rule again. -->
+              <form class="m-0" th:if="${row.canStart}"
+                    th:action="@{/tickets/{id}/status(id=${t.id})}" method="post">
+                <input th:replace="~{layout/fragments :: csrf}">
+                <input type="hidden" name="toStatus" value="IN_PROGRESS">
+                <button type="submit" class="btn btn-sm btn-primary">Start</button>
+              </form>
+              <th:block th:if="${queue.admin}">
+                <a class="btn btn-sm btn-outline-secondary" th:href="@{/triage/{id}/override(id=${t.id})}">Override</a>
+                <a class="btn btn-sm btn-outline-secondary" th:href="@{/triage/{id}/assign(id=${t.id})}">Assign</a>
+              </th:block>
+            </div>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===== In progress ===== -->
+  <section class="mb-4" id="queue-in-progress">
+    <h2 class="h5">In progress</h2>
+
+    <div class="card" th:if="${#lists.isEmpty(queue.inProgress)}">
+      <div class="card-body text-center py-4">
+        <p class="mb-0" th:text="${queue.admin} ? 'No tickets are in progress.' : 'You have no tickets in progress.'">
+          You have no tickets in progress.
+        </p>
+      </div>
+    </div>
+
+    <div class="table-responsive" th:unless="${#lists.isEmpty(queue.inProgress)}">
+      <table class="table table-hover align-middle" id="in-progress-tickets">
+        <thead>
+        <tr>
+          <th scope="col">Ticket</th>
+          <th scope="col">Location</th>
+          <th scope="col">Category</th>
+          <th scope="col">Priority</th>
+          <th scope="col">Score</th>
+          <th scope="col">Source</th>
+          <th scope="col">Urgency</th>
+          <th scope="col">Reason</th>
+          <th scope="col">Assigned to</th>
+          <th scope="col" th:if="${queue.admin}">Actions</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="row : ${queue.inProgress}" th:with="t=${row.ticket}">
+          <td>
+            <a th:href="@{/tickets/{id}(id=${t.id})}">
+              <span class="text-body-secondary" th:text="'#' + ${t.id}">#1</span>
+              <span th:text="${t.title}">Title</span>
+            </a>
+          </td>
+          <td th:text="${t.locationLabel()}">Block A - Computer Lab 2</td>
+          <td th:text="${t.categoryName}">Network</td>
+          <td>
+            <span th:replace="~{ticket/fragments :: priorityBadge(${t.priority})}"></span>
+          </td>
+          <td>
+            <span th:text="${row.effectiveScore}">73</span>
+            <small class="text-body-secondary text-nowrap" th:if="${row.agingPoints > 0}"
+                   th:text="'+' + ${row.agingPoints} + ' aging'">+3 aging</small>
+          </td>
+          <td>
+            <span th:replace="~{triage/fragments :: sourceBadge(${t.prioritySource})}"></span>
+          </td>
+          <td>
+            <span th:replace="~{triage/fragments :: urgency(${t.urgencyLevel}, ${row.unverified})}"></span>
+          </td>
+          <td>
+            <span class="d-inline-block text-truncate align-bottom" style="max-width: 14rem"
+                  th:if="${t.reason != null}" th:title="${t.reason}" th:text="${t.reason}">Reason</span>
+          </td>
+          <td th:text="${t.assigneeName != null} ? ${t.assigneeName} : 'Not assigned'">Farid</td>
+          <td th:if="${queue.admin}">
+            <a class="btn btn-sm btn-outline-secondary" th:href="@{/triage/{id}/override(id=${t.id})}">Override</a>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</body>
+</html>

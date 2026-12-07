@@ -13,13 +13,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Controller
 public class ComingSoonController {
 
-    // Module 3 (AI triage and assignment) replaces this.
-    @GetMapping("/triage/queue")
-    public String queue(Model model) {
-        return page(model, "Ticket Queue");
-    }
-
-
     // Module 7 (reports and dashboard) replaces this.
     @GetMapping("/reports")
     public String dashboard(Model model) {

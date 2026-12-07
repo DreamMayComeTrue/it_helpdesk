@@ -64,6 +64,9 @@ public class JdbcUserDao implements UserDao {
     private static final String LOCK_ACTIVE_ADMIN_IDS =
             "SELECT id FROM users WHERE role = 'ADMIN' AND active = TRUE FOR UPDATE";
 
+    /** One row by its primary key, locked the same way. */
+    private static final String LOCK_BY_ID = "SELECT id FROM users WHERE id = ? FOR UPDATE";
+
     private static final String FIND_DUTY =
             "SELECT id, name, role, duty_status, duty_updated_at FROM users WHERE id = ?";
 
@@ -76,6 +79,12 @@ public class JdbcUserDao implements UserDao {
     private static final String UPDATE_DUTY_STATUS = """
             UPDATE users SET duty_status = ?, duty_updated_at = NOW()
             WHERE id = ? AND role IN ('TECHNICIAN', 'ADMIN') AND active = TRUE
+            """;
+
+    /** Guarded on the current status as well: a status that changed in the meantime is left alone. */
+    private static final String UPDATE_DUTY_STATUS_IF_CURRENT = """
+            UPDATE users SET duty_status = ?, duty_updated_at = NOW()
+            WHERE id = ? AND duty_status = ? AND role IN ('TECHNICIAN','ADMIN') AND active = TRUE
             """;
 
     private static final RowMapper<StaffDuty> DUTY_MAPPER = (rs, rowNum) -> {
@@ -206,6 +215,11 @@ public class JdbcUserDao implements UserDao {
         return jdbc.query(LOCK_ACTIVE_ADMIN_IDS, (rs, rowNum) -> rs.getLong("id"));
     }
 
+    @Override
+    public void lockById(long id) {
+        jdbc.query(LOCK_BY_ID, (rs, rowNum) -> rs.getLong("id"), id);
+    }
+
     // ---- duty status ----
 
     @Override
@@ -222,5 +236,10 @@ public class JdbcUserDao implements UserDao {
     @Override
     public int updateDutyStatus(long id, String status) {
         return jdbc.update(UPDATE_DUTY_STATUS, status, id);
+    }
+
+    @Override
+    public int updateDutyStatusIfCurrent(long id, String expected, String next) {
+        return jdbc.update(UPDATE_DUTY_STATUS_IF_CURRENT, next, id, expected);
     }
 }

@@ -211,6 +211,74 @@ class DutyServiceImplTest {
         verify(audit, never()).log(any(), anyString(), any(), any(), any(), any());
     }
 
+    // ---- changes that follow from ticket work ----
+
+    @Test
+    void startingWorkMovesOnDutyToBusyAndIsAuditedWithTheTicket() {
+        when(userDao.updateDutyStatusIfCurrent(20, "ON_DUTY", "BUSY")).thenReturn(1);
+
+        assertThat(service.markBusyForWork(20, 20L, 7, IP)).isTrue();
+
+        verify(userDao).updateDutyStatusIfCurrent(20L, "ON_DUTY", "BUSY");
+        verifyNoMoreInteractions(userDao);
+        verify(audit).log(20L, "DUTY_STATUS_AUTO", "USER", 20L, "ON_DUTY -> BUSY, ticket 7", IP);
+        verifyNoMoreInteractions(audit);
+    }
+
+    @Test
+    void startingWorkLeavesEveryOtherStatusAloneAndAuditsNothing() {
+        // OFF_DUTY, ON_LEAVE or already BUSY: the guarded UPDATE matches no row.
+        when(userDao.updateDutyStatusIfCurrent(20, "ON_DUTY", "BUSY")).thenReturn(0);
+
+        assertThat(service.markBusyForWork(20, 20L, 7, IP)).isFalse();
+
+        verify(userDao).updateDutyStatusIfCurrent(20L, "ON_DUTY", "BUSY");
+        verifyNoMoreInteractions(userDao);
+        verify(audit, never()).log(any(), anyString(), any(), any(), any(), any());
+    }
+
+    @Test
+    void theLastTicketDoneMovesBusyBackToOnDutyAndIsAudited() {
+        when(userDao.updateDutyStatusIfCurrent(20, "BUSY", "ON_DUTY")).thenReturn(1);
+
+        assertThat(service.releaseAfterWork(20, 1L, 7, IP)).isTrue();
+
+        verify(userDao).updateDutyStatusIfCurrent(20L, "BUSY", "ON_DUTY");
+        verifyNoMoreInteractions(userDao);
+        verify(audit).log(1L, "DUTY_STATUS_AUTO", "USER", 20L, "BUSY -> ON_DUTY, ticket 7", IP);
+        verifyNoMoreInteractions(audit);
+    }
+
+    @Test
+    void aReleaseOfSomeoneWhoIsNotBusyChangesAndAuditsNothing() {
+        when(userDao.updateDutyStatusIfCurrent(20, "BUSY", "ON_DUTY")).thenReturn(0);
+
+        assertThat(service.releaseAfterWork(20, 1L, 7, IP)).isFalse();
+
+        verify(audit, never()).log(any(), anyString(), any(), any(), any(), any());
+    }
+
+    @Test
+    void aReleaseAfterACancelHasNoActorAndNoAddress() {
+        // The reporter cancelled: the system frees the technician after the commit.
+        when(userDao.updateDutyStatusIfCurrent(20, "BUSY", "ON_DUTY")).thenReturn(1);
+
+        assertThat(service.releaseAfterWork(20, null, 7, null)).isTrue();
+
+        verify(audit).log(null, "DUTY_STATUS_AUTO", "USER", 20L, "BUSY -> ON_DUTY, ticket 7", null);
+    }
+
+    @Test
+    void workNeverUsesTheUnguardedUpdate() {
+        when(userDao.updateDutyStatusIfCurrent(anyLong(), anyString(), anyString())).thenReturn(1);
+
+        service.markBusyForWork(20, 20L, 7, IP);
+        service.releaseAfterWork(20, 20L, 7, IP);
+
+        verify(userDao, never()).updateDutyStatus(anyLong(), any());
+        verify(userDao, never()).findDuty(anyLong());
+    }
+
     @Test
     void thereIsNowhereToPutAReasonForLeave() {
         assertThat(DutyForm.class.getDeclaredFields()).extracting(f -> f.getName())

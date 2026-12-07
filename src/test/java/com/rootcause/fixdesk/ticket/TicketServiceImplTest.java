@@ -397,6 +397,34 @@ class TicketServiceImplTest {
     }
 
     @Test
+    void cancelOfATicketInProgressAnnouncesTheOldStatusAndTheAssignee() {
+        stored(TicketStatus.IN_PROGRESS);
+        when(ticketDao.cancelByOwner(TICKET_ID, OWNER.id(), "IN_PROGRESS")).thenReturn(1);
+
+        service.cancel(OWNER, TICKET_ID, null, IP);
+
+        verify(events).publishEvent(new TicketCancelledEvent(TICKET_ID, OWNER.id(), "IN_PROGRESS", ASSIGNEE.id()));
+        verifyNoMoreInteractions(events);
+    }
+
+    @Test
+    void cancelOfAnOpenUnassignedTicketAnnouncesNoAssignee() {
+        stored(TicketStatus.OPEN);
+        when(ticketDao.cancelByOwner(TICKET_ID, OWNER.id(), "OPEN")).thenReturn(1);
+
+        service.cancel(OWNER, TICKET_ID, "Fixed it myself", IP);
+
+        verify(events).publishEvent(new TicketCancelledEvent(TICKET_ID, OWNER.id(), "OPEN", null));
+        verifyNoMoreInteractions(events);
+    }
+
+    @Test
+    void theCancelEventCarriesIdsAndTheStatusOnly() {
+        assertThat(TicketCancelledEvent.class.getRecordComponents()).extracting(c -> c.getName())
+                .containsExactly("ticketId", "reporterId", "fromStatus", "assigneeId");
+    }
+
+    @Test
     void aCancelWithoutAReasonStoresNoNote() {
         stored(TicketStatus.OPEN);
         when(ticketDao.cancelByOwner(TICKET_ID, OWNER.id(), "OPEN")).thenReturn(1);
@@ -427,6 +455,7 @@ class TicketServiceImplTest {
                 .isInstanceOf(TicketStateException.class);
         verify(ticketDao, never()).insertStatusHistory(anyLong(), any(), any(), anyLong(), any());
         verify(audit, never()).log(any(), anyString(), any(), any(), any(), any());
+        verifyNoInteractions(events);
     }
 
     @Test
@@ -545,6 +574,63 @@ class TicketServiceImplTest {
 
         assertThatThrownBy(() -> service.get(OTHER_TECH, TICKET_ID, IP)).isInstanceOf(ForbiddenException.class);
         verify(audit).log(21L, "TICKET_ACCESS_DENIED", "TICKET", TICKET_ID, "view", IP);
+    }
+
+    // ---- the shared queue: a technician and an OPEN ticket ----
+
+    /** Ticket 7 still OPEN, but already assigned to technician 20 by an admin. */
+    private void storedOpenAndAssigned() {
+        Ticket open = ticket(TicketStatus.OPEN);
+        Ticket assigned = new Ticket(open.id(), open.title(), open.description(), open.categoryId(),
+                open.locationId(), null, open.reporterId(), ASSIGNEE.id(), open.status(), open.priority(), null,
+                null, "NONE", true, false, null, null, null, CREATED, CREATED, null, open.categoryName(),
+                open.locationName(), open.locationBuilding(), open.reporterName(), "Farid");
+        when(ticketDao.findById(TICKET_ID)).thenReturn(Optional.of(assigned));
+    }
+
+    @Test
+    void anyTechnicianCanOpenAnOpenTicketThatNobodyIsAssignedTo() {
+        stored(TicketStatus.OPEN);
+
+        assertThat(service.get(ASSIGNEE, TICKET_ID, IP).title()).isEqualTo(TITLE);
+        assertThat(service.get(OTHER_TECH, TICKET_ID, IP).title()).isEqualTo(TITLE);
+        verify(audit, never()).log(any(), anyString(), any(), any(), any(), any());
+    }
+
+    @Test
+    void aTechnicianLookingAtAnUnassignedOpenTicketGetsNoOwnerActions() {
+        stored(TicketStatus.OPEN);
+
+        TicketView view = service.get(OTHER_TECH, TICKET_ID, IP);
+
+        assertThat(view.canEdit()).isFalse();
+        assertThat(view.canCancel()).isFalse();
+    }
+
+    @Test
+    void aTechnicianIsRefusedAnOpenTicketThatIsAssignedToAnotherTechnician() {
+        storedOpenAndAssigned();
+
+        assertThat(service.get(ASSIGNEE, TICKET_ID, IP).title()).as("the assignee").isEqualTo(TITLE);
+        assertThatThrownBy(() -> service.get(OTHER_TECH, TICKET_ID, IP)).isInstanceOf(ForbiddenException.class);
+        verify(audit).log(21L, "TICKET_ACCESS_DENIED", "TICKET", TICKET_ID, "view", IP);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = TicketStatus.class, names = {"IN_PROGRESS", "RESOLVED", "CLOSED", "CANCELLED"})
+    void aTechnicianIsRefusedEveryTicketOfAnotherTechnicianOnceItIsNoLongerOpen(TicketStatus status) {
+        stored(status);
+
+        assertThatThrownBy(() -> service.get(OTHER_TECH, TICKET_ID, IP)).isInstanceOf(ForbiddenException.class);
+        verify(audit).log(21L, "TICKET_ACCESS_DENIED", "TICKET", TICKET_ID, "view", IP);
+    }
+
+    @Test
+    void anotherUserIsStillRefusedAnOpenUnassignedTicket() {
+        stored(TicketStatus.OPEN);
+
+        assertThatThrownBy(() -> service.get(OTHER_USER, TICKET_ID, IP)).isInstanceOf(ForbiddenException.class);
+        verify(audit).log(11L, "TICKET_ACCESS_DENIED", "TICKET", TICKET_ID, "view", IP);
     }
 
     @Test

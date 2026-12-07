@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/base :: layout(~{::title}, ~{::main})}">
+<head>
+  <title>AI Actions · FixDesk</title>
+</head>
+<body>
+<main>
+  <h1 class="h3 mb-3">AI Actions</h1>
+
+  <div class="card" id="no-ai-actions" th:if="${#lists.isEmpty(actions)}">
+    <div class="card-body text-center py-4">
+      <p class="mb-0">No AI proposals yet. When the AI assistant or the voice agent suggests an action, it appears here and nothing changes until a person approves it.</p>
+    </div>
+  </div>
+
+  <div class="table-responsive" th:unless="${#lists.isEmpty(actions)}">
+    <table class="table table-hover align-middle" id="ai-actions">
+      <thead>
+      <tr>
+        <th scope="col">No.</th>
+        <th scope="col">Ticket</th>
+        <th scope="col">Proposed action</th>
+        <th scope="col">Status</th>
+        <th scope="col">Proposed</th>
+        <th scope="col">Expires</th>
+        <th scope="col">Decided by</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr th:each="a : ${actions}">
+        <td th:text="${a.id}">1</td>
+        <td><a th:href="@{/tickets/{id}(id=${a.ticketId})}" th:text="'Ticket #' + ${a.ticketId}">Ticket #5</a></td>
+        <td th:text="${a.actionLabel()}">Assign the ticket</td>
+        <td>
+          <span class="badge"
+                th:classappend="${a.status == 'PENDING'} ? 'text-bg-primary'
+                              : (${a.status == 'EXECUTED' or a.status == 'APPROVED'} ? 'text-bg-success' : 'text-bg-secondary')"
+                th:text="${a.statusLabel()}">Waiting for approval</span>
+        </td>
+        <td class="text-nowrap" th:text="${#temporals.format(a.proposedAt, 'd MMM yyyy, HH:mm')}">1 Dec 2026, 09:00</td>
+        <td class="text-nowrap" th:text="${#temporals.format(a.expiresAt, 'd MMM yyyy, HH:mm')}">1 Dec 2026, 09:10</td>
+        <td th:text="${a.decidedByName != null} ? ${a.decidedByName} : 'Nobody yet'">Nobody yet</td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+</body>
+</html>

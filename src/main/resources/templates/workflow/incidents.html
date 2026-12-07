@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/base :: layout(~{::title}, ~{::main})}">
+<head>
+  <title>Incidents · FixDesk</title>
+</head>
+<body>
+<main>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Incidents</h1>
+    <a class="btn btn-primary" th:href="@{/incidents/new}">New incident</a>
+  </div>
+
+  <p class="text-body-secondary">
+    An incident groups the tickets that report the same fault, so they can be answered and resolved together.
+    Each reporter still confirms, reopens and rates their own ticket.
+  </p>
+
+  <!-- Suggestions only: nothing is linked until a staff member creates the incident. -->
+  <section class="card mb-4" id="incident-suggestions" th:unless="${#lists.isEmpty(suggestions)}">
+    <div class="card-body">
+      <h2 class="h5">Possible incidents</h2>
+      <p class="text-body-secondary">
+        These tickets are about the same location and category and were reported close together.
+        Check them before you group them.
+      </p>
+      <ul class="list-group list-group-flush">
+        <li class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2"
+            th:each="s : ${suggestions}">
+          <div>
+            <span class="fw-semibold" th:text="${s.categoryName} + ' at ' + ${s.locationLabel}">Network at Block A - Computer Lab 2</span>
+            <span class="badge text-bg-secondary" th:text="${#lists.size(s.ticketIds)} + ' tickets'">3 tickets</span>
+            <div class="small">
+              <th:block th:each="ticketId : ${s.ticketIds}">
+                <a th:href="@{/tickets/{id}(id=${ticketId})}" th:text="'#' + ${ticketId}">#3</a>
+              </th:block>
+              <span class="text-body-secondary"
+                    th:text="'reported ' + ${#temporals.format(s.first, 'd MMM yyyy, HH:mm')} + ' to ' + ${#temporals.format(s.last, 'd MMM yyyy, HH:mm')}">reported 1 Dec 2026, 09:00 to 1 Dec 2026, 09:40</span>
+            </div>
+          </div>
+          <!-- Opens the new-incident form filled in; the incident is created only when that form is submitted. -->
+          <form class="m-0" th:action="@{/incidents/new}" method="get">
+            <input type="hidden" name="title" th:value="${s.suggestedTitle()}">
+            <input type="hidden" name="locationId" th:value="${s.locationId}">
+            <input type="hidden" name="ticketIds" th:each="ticketId : ${s.ticketIds}" th:value="${ticketId}">
+            <button type="submit" class="btn btn-sm btn-outline-primary">Create incident from these</button>
+          </form>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <div class="card" th:if="${#lists.isEmpty(incidents)}">
+    <div class="card-body text-center py-5">
+      <p class="mb-0">There are no incidents yet.</p>
+    </div>
+  </div>
+
+  <div class="table-responsive" th:unless="${#lists.isEmpty(incidents)}">
+    <table class="table table-hover align-middle" id="incidents">
+      <thead>
+      <tr>
+        <th scope="col">Incident</th>
+        <th scope="col">Location</th>
+        <th scope="col">Status</th>
+        <th scope="col">Linked tickets</th>
+        <th scope="col">Still active</th>
+        <th scope="col">Created</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr th:each="i : ${incidents}">
+        <td>
+          <a th:href="@{/incidents/{id}(id=${i.id})}">
+            <span class="text-body-secondary" th:text="'#' + ${i.id}">#1</span>
+            <span th:text="${i.title}">Title</span>
+          </a>
+        </td>
+        <td th:text="${i.locationLabel() != null} ? ${i.locationLabel()} : 'No location'">Block A - Computer Lab 2</td>
+        <td>
+          <span class="badge" th:classappend="${i.open()} ? 'text-bg-primary' : 'text-bg-success'"
+                th:text="${i.open()} ? 'Open' : 'Resolved'">Open</span>
+        </td>
+        <td th:text="${i.ticketCount}">3</td>
+        <td th:text="${i.activeCount}">2</td>
+        <td>
+          <span th:text="${#temporals.format(i.createdAt, 'd MMM yyyy, HH:mm')}">1 Dec 2026, 09:00</span>
+          <span class="text-body-secondary" th:text="'by ' + ${i.createdByName}">by Farid</span>
+        </td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+</body>
+</html>

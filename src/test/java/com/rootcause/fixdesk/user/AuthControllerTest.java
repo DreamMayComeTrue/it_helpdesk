@@ -167,7 +167,7 @@ class AuthControllerTest {
     void wrongRoleGets403() throws Exception {
         mvc.perform(get("/audit").session(session(USER))).andExpect(status().isForbidden());
         mvc.perform(get("/admin/users").session(session(TECH))).andExpect(status().isForbidden());
-        mvc.perform(get("/triage/queue").session(session(USER))).andExpect(status().isForbidden());
+        mvc.perform(get("/reports").session(session(USER))).andExpect(status().isForbidden());
 
         verify(auditService).log(eq(10L), eq("ACCESS_DENIED"), any(), any(), eq("GET /audit"), anyString());
     }
@@ -190,7 +190,7 @@ class AuthControllerTest {
                 .andExpect(content().string(not(containsString("Audit Log"))))
                 .andExpect(content().string(not(containsString("Ticket Queue"))));
 
-        mvc.perform(get("/triage/queue").session(session(TECH)))
+        mvc.perform(get("/reports").session(session(TECH)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Duty Status")))
                 .andExpect(content().string(not(containsString("Audit Log"))));

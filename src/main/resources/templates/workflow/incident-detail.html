@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/base :: layout(~{::title}, ~{::main})}">
+<head>
+  <title th:text="'Incident #' + ${detail.incident.id} + ' · FixDesk'">Incident · FixDesk</title>
+</head>
+<body>
+<main th:with="incident=${detail.incident}">
+  <p class="mb-2"><a th:href="@{/incidents}">Back to Incidents</a></p>
+
+  <h1 class="h3 mb-2">
+    <span class="text-body-secondary" th:text="'Incident #' + ${incident.id}">Incident #1</span>
+    <span th:text="${incident.title}">Title</span>
+  </h1>
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    <span class="badge" id="incident-status" th:classappend="${incident.open()} ? 'text-bg-primary' : 'text-bg-success'"
+          th:text="${incident.open()} ? 'Open' : 'Resolved'">Open</span>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-body">
+      <dl class="row mb-0">
+        <dt class="col-sm-3">Location</dt>
+        <dd class="col-sm-9"
+            th:text="${incident.locationLabel() != null} ? ${incident.locationLabel()} : 'No single location'">Block A - Computer Lab 2</dd>
+
+        <dt class="col-sm-3">Created</dt>
+        <dd class="col-sm-9"
+            th:text="${#temporals.format(incident.createdAt, 'd MMM yyyy, HH:mm')} + ' by ' + ${incident.createdByName}">1 Dec 2026, 09:00 by Farid</dd>
+
+        <dt class="col-sm-3">Resolved</dt>
+        <dd class="col-sm-9 mb-0"
+            th:text="${incident.resolvedAt != null} ? ${#temporals.format(incident.resolvedAt, 'd MMM yyyy, HH:mm')} : 'Not yet'">Not yet</dd>
+      </dl>
+    </div>
+  </div>
+
+  <!-- A detach request without a ticket (only possible by tampering). -->
+  <div class="alert alert-danger" role="alert" id="detach-error"
+       th:if="${#fields.hasErrors('detachForm.ticketId')}" th:errors="${detachForm.ticketId}">Choose a ticket to detach.</div>
+
+  <section class="card mb-3" id="linked-tickets">
+    <div class="card-body">
+      <h2 class="h5">Linked tickets</h2>
+      <p class="text-body-secondary mb-0" th:if="${#lists.isEmpty(detail.tickets)}">No ticket is linked to this incident yet.</p>
+
+      <div class="table-responsive" th:unless="${#lists.isEmpty(detail.tickets)}">
+        <table class="table align-middle mb-0">
+          <thead>
+          <tr>
+            <th scope="col">Ticket</th>
+            <th scope="col">Status</th>
+            <th scope="col">Priority</th>
+            <th scope="col">Assigned to</th>
+            <th scope="col">Actions</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr th:each="row : ${detail.tickets}">
+            <!-- A ticket this viewer may not open is listed by its number and status only. -->
+            <td th:if="${row.viewable}">
+              <a th:href="@{/tickets/{id}(id=${row.id})}">
+                <span class="text-body-secondary" th:text="'#' + ${row.id}">#3</span>
+                <span th:text="${row.titleOrNull}">Title</span>
+              </a>
+            </td>
+            <td th:unless="${row.viewable}" th:text="'Ticket #' + ${row.id}">Ticket #3</td>
+            <td>
+              <span th:replace="~{ticket/fragments :: statusBadge(${row.status}, ${row.statusLabel()})}"></span>
+            </td>
+            <td>
+              <th:block th:if="${row.viewable}">
+                <span th:replace="~{ticket/fragments :: priorityBadge(${row.priority})}"></span>
+              </th:block>
+            </td>
+            <td>
+              <span th:if="${row.viewable}"
+                    th:text="${row.assigneeName != null} ? ${row.assigneeName} : 'Not assigned yet'">Farid</span>
+            </td>
+            <td>
+              <!-- Wrongly grouped: the ticket continues as a normal ticket. A resolved incident keeps its tickets. -->
+              <form class="m-0" th:if="${row.viewable and incident.open()}"
+                    th:action="@{/incidents/{id}/detach(id=${incident.id})}" method="post">
+                <input th:replace="~{layout/fragments :: csrf}">
+                <input type="hidden" name="ticketId" th:value="${row.id}">
+                <button type="submit" class="btn btn-sm btn-outline-secondary">Detach</button>
+              </form>
+            </td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="card mb-3" id="link-ticket" th:if="${incident.open()}">
+    <div class="card-body">
+      <h2 class="h5">Link a ticket</h2>
+      <p class="text-body-secondary mb-0" th:if="${#lists.isEmpty(detail.candidates)}">
+        There is no open ticket that you can link right now.
+      </p>
+      <form th:unless="${#lists.isEmpty(detail.candidates)}"
+            th:action="@{/incidents/{id}/link(id=${incident.id})}" th:object="${linkForm}" method="post" novalidate>
+        <input th:replace="~{layout/fragments :: csrf}">
+        <div class="mb-3">
+          <label for="link-ticket-id" class="form-label">Ticket</label>
+          <select id="link-ticket-id" class="form-select" th:field="*{ticketId}" th:errorclass="is-invalid" required>
+            <option value="">Choose a ticket</option>
+            <option th:each="candidate : ${detail.candidates}" th:value="${candidate.id}"
+                    th:text="${candidate.label()}">#5 Wi-Fi keeps dropping (Network, Block A - Computer Lab 2, Open)</option>
+          </select>
+          <div class="invalid-feedback" th:errors="*{ticketId}"></div>
+          <div class="form-text">Open tickets and tickets in progress that are yours to work on and in no incident yet.</div>
+        </div>
+        <button type="submit" class="btn btn-outline-primary">Link ticket</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="card mb-3" id="resolve-incident" th:if="${incident.open()}">
+    <div class="card-body">
+      <h2 class="h5">Resolve all</h2>
+      <form th:action="@{/incidents/{id}/resolve(id=${incident.id})}" th:object="${resolveForm}" method="post" novalidate>
+        <input th:replace="~{layout/fragments :: csrf}">
+        <div class="mb-3">
+          <label for="resolution-note" class="form-label">What fixed it?</label>
+          <textarea id="resolution-note" class="form-control" rows="3" maxlength="500" required
+                    th:field="*{resolutionNote}" th:errorclass="is-invalid"></textarea>
+          <div class="invalid-feedback" th:errors="*{resolutionNote}"></div>
+          <div class="form-text">
+            Every linked ticket that is open or in progress, and yours to work on, gets this note and becomes Resolved.
+            Each reporter then confirms the fix or reopens their own ticket.
+          </div>
+        </div>
+        <button type="submit" class="btn btn-success">Resolve all linked tickets</button>
+      </form>
+    </div>
+  </section>
+</main>
+</body>
+</html>

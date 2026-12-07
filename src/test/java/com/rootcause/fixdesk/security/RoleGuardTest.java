@@ -56,6 +56,18 @@ class RoleGuardTest {
             "/admin/locations/3/edit, false, false, true",
             "/profile,               true,  true,  true",
             "/notifications,         true,  true,  true",
+            // Module 4: staff change the status; the reporter confirms, reopens and rates.
+            "/tickets/5/status,      false, true,  true",
+            "/tickets/5/confirm,     true,  false, false",
+            "/tickets/5/reopen,      true,  false, false",
+            "/tickets/5/rate,        true,  false, false",
+            "/admin/workload,        false, false, true",
+            "/incidents,             false, true,  true",
+            "/incidents/new,         false, true,  true",
+            "/incidents/3/link,      false, true,  true",
+            "/incidents/3/detach,    false, true,  true",
+            "/incidents/3/resolve,   false, true,  true",
+            "/ai-actions/4/approve,  false, true,  true",
     })
     void rulesFollowTheAccessTable(String path, boolean user, boolean technician, boolean admin) {
         PathContainer container = PathContainer.parsePath(path);

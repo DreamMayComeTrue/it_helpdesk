@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Badges shared by the triage pages. Every badge carries its meaning as a word, so the page
+     can be read without the colour. Use them like this:
+       <span th:replace="~{triage/fragments :: waitingBadge(${row.colour}, ${row.waitingText})}"></span>   -->
+
+<!-- How long a ticket has waited, against the limits of its priority: "Red · 2 d 3 h". -->
+<span th:fragment="waitingBadge(colour, text)" class="badge"
+      th:classappend="${colour.name() == 'RED'} ? 'text-bg-danger'
+                    : (${colour.name() == 'AMBER'} ? 'text-bg-warning' : 'text-bg-success')"
+      th:text="${colour.label()} + ' · ' + ${text}">Green · 5 min</span>
+
+<!-- Who decided the priority. Nothing is shown while the ticket waits for its first assessment. -->
+<span th:fragment="sourceBadge(source)" class="badge"
+      th:if="${source != null}"
+      th:classappend="${source == 'ADMIN'} ? 'text-bg-dark'
+                    : (${source == 'AI'} ? 'text-bg-primary' : 'text-bg-secondary')"
+      th:text="${source == 'ADMIN'} ? 'Admin' : (${source == 'AI'} ? 'AI' : 'Rules')">Rules</span>
+
+<!-- Shown only when the ticket is urgent. "Unverified": the reporter ticked "in danger" and the text does not confirm it. -->
+<span th:fragment="urgency(level, unverified)" class="badge"
+      th:if="${level != null and level != 'NONE'}"
+      th:classappend="${level == 'LIFE_SAFETY'} ? 'text-bg-danger' : 'text-bg-warning'"
+      th:text="${level == 'LIFE_SAFETY'} ? (${unverified} ? 'Life safety (unverified)' : 'Life safety') : 'Access critical'">Urgency</span>
+
+</body>
+</html>

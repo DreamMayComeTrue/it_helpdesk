@@ -9,6 +9,9 @@
   <p class="mb-2" th:if="${session.currentUser.role.name() == 'USER'}">
     <a th:href="@{/tickets/mine}">Back to My Tickets</a>
   </p>
+  <p class="mb-2" th:if="${session.currentUser.role.name() != 'USER'}">
+    <a th:href="@{/triage/queue}">Back to the queue</a>
+  </p>
 
   <h1 class="h3 mb-2">
     <span class="text-body-secondary" th:text="'#' + ${ticket.id}">#1</span>
@@ -100,14 +103,32 @@
     </div>
   </div>
 
-  <!-- Module 4 puts confirm, reopen and rate here. -->
-  <section id="ticket-actions" class="mb-3"></section>
+  <!--
+    The parts below come from other modules. Each is included only when its controller-side
+    panel put its attribute in the model. th:replace runs before th:if on the same element,
+    so every include sits inside its own th:if block.
+  -->
 
-  <!-- Module 4 fills this with the status timeline. -->
+  <!-- Module 3: the assessment card, for staff. -->
+  <section id="ticket-assessment" class="mb-3" th:if="${triagePanel != null}">
+    <div th:replace="~{triage/ticket-panel :: assessment(${triagePanel})}"></div>
+  </section>
+
+  <!-- Module 4: start, resolve, close, confirm, reopen and rate, for whoever may use them. -->
+  <section id="ticket-actions" class="mb-3">
+    <th:block th:if="${workflowPanel != null}">
+      <div th:replace="~{workflow/ticket-panel :: actions(${workflowPanel})}"></div>
+    </th:block>
+  </section>
+
+  <!-- Module 4: the status timeline. -->
   <section id="ticket-timeline" class="card mb-3">
     <div class="card-body">
       <h2 class="h5">Status history</h2>
-      <p class="text-body-secondary mb-0">Status history will appear here.</p>
+      <p class="text-body-secondary mb-0" th:if="${workflowPanel == null}">Status history will appear here.</p>
+      <th:block th:if="${workflowPanel != null}">
+        <div th:replace="~{workflow/ticket-panel :: timeline(${workflowPanel})}"></div>
+      </th:block>
     </div>
   </section>
 

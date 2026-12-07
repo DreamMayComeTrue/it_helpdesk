@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+  Module 4's parts of the ticket page. ticket/detail.html includes them like this, only when
+  the model has the workflow panel:
+    <div th:replace="~{workflow/ticket-panel :: actions(${workflowPanel})}"></div>
+    <div th:replace="~{workflow/ticket-panel :: timeline(${workflowPanel})}"></div>
+  The service decides every "can" flag for the person looking at the page and checks the
+  same rule again on the POST. Notes, reasons and comments are user text: th:text only.
+-->
+
+<div th:fragment="actions(p)" id="workflow-actions">
+
+  <!-- A status that is not one of the three a staff member can set (only possible by tampering). -->
+  <div class="alert alert-danger" role="alert" id="status-error"
+       th:if="${#fields.hasErrors('statusForm.toStatus')}" th:errors="${statusForm.toStatus}">Choose a valid status.</div>
+
+  <!-- The ticket belongs to an incident that staff are still working on. -->
+  <div class="alert alert-info" role="status" id="known-issue" th:if="${p.knownIssue()}">
+    <strong>Known issue: staff are working on it.</strong>
+    <span th:if="${session.currentUser.role.name() == 'USER'}">Other people reported the same problem. You will see the result here.</span>
+    <a th:if="${session.currentUser.role.name() != 'USER'}"
+       th:href="@{/incidents/{id}(id=${p.incidentOrNull.id})}" th:text="'Incident: ' + ${p.incidentOrNull.title}">Incident</a>
+  </div>
+
+  <!-- Staff: start an OPEN ticket. -->
+  <form class="mb-3" id="start-form" th:if="${p.canStart}"
+        th:action="@{/tickets/{id}/status(id=${p.ticketId})}" method="post">
+    <input th:replace="~{layout/fragments :: csrf}">
+    <input type="hidden" name="toStatus" value="IN_PROGRESS">
+    <button type="submit" class="btn btn-primary">Start work</button>
+    <span class="form-text ms-2">You become the technician for this ticket.</span>
+  </form>
+
+  <!-- The assigned technician or an admin: resolve a ticket in progress. -->
+  <div class="card mb-3" id="resolve-panel" th:if="${p.canResolve}">
+    <div class="card-body">
+      <h2 class="h5">Resolve this ticket</h2>
+      <form th:action="@{/tickets/{id}/status(id=${p.ticketId})}" th:object="${statusForm}" method="post" novalidate>
+        <input th:replace="~{layout/fragments :: csrf}">
+        <input type="hidden" name="toStatus" value="RESOLVED">
+        <div class="mb-3">
+          <label for="resolve-note" class="form-label">What fixed it?</label>
+          <textarea id="resolve-note" class="form-control" rows="3" maxlength="500" required
+                    th:field="*{note}" th:errorclass="is-invalid"></textarea>
+          <div class="invalid-feedback" th:errors="*{note}"></div>
+          <div class="form-text">The reporter sees this note and then confirms the fix or reopens the ticket.</div>
+        </div>
+        <button type="submit" class="btn btn-success">Mark as resolved</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- The fix, once there is one. -->
+  <div class="card mb-3" id="resolution" th:if="${p.resolutionNote != null}">
+    <div class="card-body">
+      <h2 class="h5">Resolution</h2>
+      <!-- pre-wrap keeps the line breaks without turning them into markup. -->
+      <p class="mb-0" id="resolution-note" style="white-space: pre-wrap" th:text="${p.resolutionNote}">Note</p>
+    </div>
+  </div>
+
+  <!-- An admin: close a RESOLVED ticket for a reporter who does not answer. -->
+  <div class="card mb-3" id="close-panel" th:if="${p.canClose}">
+    <div class="card-body">
+      <h2 class="h5">Close this ticket</h2>
+      <form th:action="@{/tickets/{id}/status(id=${p.ticketId})}" th:object="${statusForm}" method="post" novalidate>
+        <input th:replace="~{layout/fragments :: csrf}">
+        <input type="hidden" name="toStatus" value="CLOSED">
+        <div class="mb-3">
+          <label for="close-note" class="form-label">Note (optional)</label>
+          <textarea id="close-note" class="form-control" rows="2" maxlength="500"
+                    th:field="*{note}" th:errorclass="is-invalid"></textarea>
+          <div class="invalid-feedback" th:errors="*{note}"></div>
+          <div class="form-text">A closed ticket cannot be opened again. The reporter can still rate it.</div>
+        </div>
+        <button type="submit" class="btn btn-outline-secondary">Close ticket</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- The reporter of a RESOLVED ticket: confirm the fix, or say it is still broken. -->
+  <div class="d-flex flex-wrap gap-2 mb-3" id="owner-resolution-actions" th:if="${p.canConfirm or p.canReopen}">
+    <form class="m-0" id="confirm-form" th:if="${p.canConfirm}"
+          th:action="@{/tickets/{id}/confirm(id=${p.ticketId})}" method="post">
+      <input th:replace="~{layout/fragments :: csrf}">
+      <button type="submit" class="btn btn-success">Confirm the fix</button>
+    </form>
+    <button type="button" class="btn btn-outline-danger" th:if="${p.canReopen}"
+            data-bs-toggle="collapse" data-bs-target="#reopen-panel"
+            aria-expanded="false" aria-controls="reopen-panel">Still broken? Reopen</button>
+  </div>
+
+  <div class="collapse mb-3" id="reopen-panel" th:if="${p.canReopen}"
+       th:classappend="${#fields.hasErrors('reopenForm.*')} ? 'show'">
+    <div class="card card-body">
+      <form th:action="@{/tickets/{id}/reopen(id=${p.ticketId})}" th:object="${reopenForm}" method="post" novalidate>
+        <input th:replace="~{layout/fragments :: csrf}">
+        <div class="mb-3">
+          <label for="reopen-reason" class="form-label">What is still wrong?</label>
+          <textarea id="reopen-reason" class="form-control" rows="3" maxlength="500" required
+                    th:field="*{reason}" th:errorclass="is-invalid"></textarea>
+          <div class="invalid-feedback" th:errors="*{reason}"></div>
+          <div class="form-text">The ticket goes back to the same technician with your reason.</div>
+        </div>
+        <button type="submit" class="btn btn-danger">Reopen ticket</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- The reporter of a CLOSED ticket: rate it, once. -->
+  <div class="card mb-3" id="rate-panel" th:if="${p.canRate}">
+    <div class="card-body">
+      <h2 class="h5">Rate this ticket</h2>
+      <form th:action="@{/tickets/{id}/rate(id=${p.ticketId})}" th:object="${rateForm}" method="post" novalidate>
+        <input th:replace="~{layout/fragments :: csrf}">
+        <fieldset class="mb-3">
+          <legend class="form-label fs-6">How well was the problem handled? (1 is poor, 5 is excellent)</legend>
+          <div class="form-check form-check-inline" th:each="n : ${#numbers.sequence(1, 5)}">
+            <input class="form-check-input" type="radio" th:id="'rating-' + ${n}" th:field="*{rating}"
+                   th:value="${n}" th:errorclass="is-invalid">
+            <label class="form-check-label" th:for="'rating-' + ${n}" th:text="${n}">1</label>
+          </div>
+          <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('rating')}" th:errors="*{rating}"></div>
+        </fieldset>
+        <div class="mb-3">
+          <label for="rate-comment" class="form-label">Comment (optional)</label>
+          <textarea id="rate-comment" class="form-control" rows="2" maxlength="500"
+                    th:field="*{comment}" th:errorclass="is-invalid"></textarea>
+          <div class="invalid-feedback" th:errors="*{comment}"></div>
+        </div>
+        <button type="submit" class="btn btn-primary">Send rating</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- The rating, once it is given. -->
+  <div class="card mb-3" id="rating" th:if="${p.rating != null}">
+    <div class="card-body">
+      <p class="mb-0 fw-semibold"
+         th:text="(${session.currentUser.role.name() == 'USER'} ? 'You rated this ' : 'The reporter rated this ') + ${p.rating} + '/5'">You rated this 4/5</p>
+      <p class="mb-0 mt-2" id="rating-comment" style="white-space: pre-wrap" th:if="${p.ratingComment != null}"
+         th:text="${p.ratingComment}">Comment</p>
+    </div>
+  </div>
+
+</div>
+
+<div th:fragment="timeline(p)" id="workflow-timeline">
+  <p class="text-body-secondary mb-0" th:if="${#lists.isEmpty(p.timeline)}">No status changes recorded yet.</p>
+  <ol class="list-group list-group-flush list-group-numbered" id="status-timeline"
+      th:unless="${#lists.isEmpty(p.timeline)}">
+    <li class="list-group-item" th:each="change : ${p.timeline}">
+      <span class="fw-semibold" th:text="${change.fromLabel()} + ' → ' + ${change.toLabel()}">Open → In progress</span>
+      <span class="text-body-secondary"
+            th:text="'by ' + ${change.changedByName} + ', ' + ${#temporals.format(change.changedAt, 'd MMM yyyy, HH:mm')}">by Farid, 1 Dec 2026, 09:00</span>
+      <!-- pre-wrap keeps the line breaks of a note without turning them into markup. -->
+      <span class="d-block mt-1" style="white-space: pre-wrap" th:if="${change.note != null}"
+            th:text="${change.note}">Note</span>
+    </li>
+  </ol>
+</div>
+
+</body>
+</html>

@@ -33,6 +33,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -261,7 +262,9 @@ class TicketControllerInputTest {
         assertThat(TicketController.class.getDeclaredClasses()).isEmpty();
 
         WebDataBinder binder = new WebDataBinder(new TicketForm(), "form");
-        new TicketController(ticketService).bindTicketFormFieldsOnly(binder);
+        // No other module supplies a panel here: an empty provider.
+        new TicketController(ticketService, new StaticListableBeanFactory().getBeanProvider(TicketPagePanel.class))
+                .bindTicketFormFieldsOnly(binder);
         BindingErrorProcessor processor = binder.getBindingErrorProcessor();
 
         assertThat(processor).isExactlyInstanceOf(ChoiceErrorProcessor.class);

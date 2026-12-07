@@ -55,6 +55,14 @@ public interface UserDao {
      */
     List<Long> lockActiveAdminIds();
 
+    /**
+     * Locks the row of this user until the transaction ends. Call it only inside a
+     * transaction, and before any ticket row is changed in it. Module 4 takes this lock
+     * before work on a ticket of the staff member starts or ends, so that two such
+     * changes at the same moment settle the duty status one after the other.
+     */
+    void lockById(long id);
+
     // ---- duty status ----
 
     Optional<StaffDuty> findDuty(long id);
@@ -68,4 +76,12 @@ public interface UserDao {
      * @return the number of rows changed (0 when the user is not active staff or does not exist)
      */
     int updateDutyStatus(long id, String status);
+
+    /**
+     * Guarded twice: only an active technician or admin is changed, and only while the
+     * duty status is still {@code expected}.
+     *
+     * @return the number of rows changed (0 when the status was a different one)
+     */
+    int updateDutyStatusIfCurrent(long id, String expected, String next);
 }
