@@ -25,6 +25,10 @@ fixdesk.security.login-max-failures=5
 fixdesk.security.login-window-minutes=15
 fixdesk.security.password-min-length=8
 
+# --- Voice PIN for staff (initial values, tune in testing) ---
+fixdesk.voice-pin.min-length=6
+fixdesk.voice-pin.max-length=8
+
 # --- Mail (Mailpit in development and demo) ---
 spring.mail.host=localhost
 spring.mail.port=1025
