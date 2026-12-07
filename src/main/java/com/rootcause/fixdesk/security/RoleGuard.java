@@ -29,6 +29,7 @@ public class RoleGuard implements HandlerInterceptor {
 
     private static final Set<Role> ADMIN_ONLY = Set.of(Role.ADMIN);
     private static final Set<Role> STAFF = Set.of(Role.TECHNICIAN, Role.ADMIN);
+    private static final Set<Role> USER_ONLY = Set.of(Role.USER);
 
     private record Rule(PathPattern pattern, Set<Role> allowed) {
     }
@@ -37,7 +38,16 @@ public class RoleGuard implements HandlerInterceptor {
     private static final List<Rule> RULES = List.of(
             // Module 1: user management
             rule("/admin/**", ADMIN_ONLY),
+            // /duty/{userId}: an admin sets someone else's status. Does not match /duty itself.
+            rule("/duty/*", ADMIN_ONLY),
             rule("/duty/**", STAFF),
+            rule("/profile/pin/**", STAFF),
+            // Module 2: ticket submission. Users only; /tickets/{id} has no rule, the service checks ownership.
+            rule("/tickets/new", USER_ONLY),
+            rule("/tickets/mine", USER_ONLY),
+            rule("/tickets/*/edit", USER_ONLY),
+            rule("/tickets/*/cancel", USER_ONLY),
+            // Modules 4 and 5 add their /tickets/*/... rules here.
             // Module 3: AI triage and assignment
             rule("/triage/*/override", ADMIN_ONLY),
             rule("/triage/*/assign", ADMIN_ONLY),
@@ -90,7 +100,7 @@ public class RoleGuard implements HandlerInterceptor {
             return true;
         }
         auditService.log(user.id(), "ACCESS_DENIED", null, null,
-                request.getMethod() + " " + path.value(), request.getRemoteAddr());
+                request.getMethod() + " " + AuditPaths.withoutParameters(path.value()), request.getRemoteAddr());
         response.sendError(HttpServletResponse.SC_FORBIDDEN);
         return false;
     }

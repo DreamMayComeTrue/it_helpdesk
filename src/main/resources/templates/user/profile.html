@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/base :: layout(~{::title}, ~{::main})}">
+<head>
+  <title>Profile · FixDesk</title>
+</head>
+<body>
+<main>
+  <h1 class="h3 mb-3">Profile</h1>
+
+  <div class="card mb-4" id="profile-card">
+    <div class="card-body">
+      <dl class="row mb-2">
+        <dt class="col-sm-3">Name</dt>
+        <dd class="col-sm-9" th:text="${profile.name}">Name</dd>
+
+        <dt class="col-sm-3">Email</dt>
+        <dd class="col-sm-9" th:text="${profile.email}">name@example.com</dd>
+
+        <dt class="col-sm-3">Role</dt>
+        <dd class="col-sm-9">
+          <span class="badge text-bg-secondary" id="profile-role"
+                th:text="${#strings.capitalize(#strings.toLowerCase(profile.role.name()))}">User</span>
+        </dd>
+
+        <th:block th:if="${profile.role.name() != 'USER'}">
+          <dt class="col-sm-3">Duty status</dt>
+          <dd class="col-sm-9">
+            <span id="profile-duty" th:text="${profile.dutyLabel()}">Off duty</span>
+            <a class="ms-2" th:href="@{/duty}">Change</a>
+          </dd>
+        </th:block>
+
+        <dt class="col-sm-3">Member since</dt>
+        <dd class="col-sm-9 mb-0" th:text="${#temporals.format(profile.createdAt, 'd MMM yyyy')}">1 Dec 2026</dd>
+      </dl>
+      <p class="form-text mb-0">To change your name or email, ask an admin.</p>
+    </div>
+  </div>
+
+  <div class="card mb-4" id="change-password">
+    <div class="card-body">
+      <h2 class="h5">Change password</h2>
+      <form th:action="@{/profile/password}" th:object="${passwordForm}" method="post" novalidate
+            class="fixdesk-narrow">
+        <input th:replace="~{layout/fragments :: csrf}">
+
+        <div class="alert alert-danger" role="alert" th:each="message : ${#fields.globalErrors()}"
+             th:text="${message}">Error</div>
+
+        <!-- Password fields are never filled in again when the form comes back. -->
+        <div class="mb-3">
+          <label for="currentPassword" class="form-label">Current password</label>
+          <input type="password" id="currentPassword" name="currentPassword" class="form-control"
+                 th:classappend="${#fields.hasErrors('currentPassword')} ? 'is-invalid'"
+                 autocomplete="current-password" required>
+          <div class="invalid-feedback" th:errors="*{currentPassword}"></div>
+        </div>
+
+        <div class="mb-3">
+          <label for="newPassword" class="form-label">New password</label>
+          <input type="password" id="newPassword" name="newPassword" class="form-control"
+                 th:classappend="${#fields.hasErrors('newPassword')} ? 'is-invalid'"
+                 autocomplete="new-password" required>
+          <div class="invalid-feedback" th:errors="*{newPassword}"></div>
+        </div>
+
+        <div class="mb-3">
+          <label for="confirmPassword" class="form-label">New password again</label>
+          <input type="password" id="confirmPassword" name="confirmPassword" class="form-control"
+                 th:classappend="${#fields.hasErrors('confirmPassword')} ? 'is-invalid'"
+                 autocomplete="new-password" required>
+          <div class="invalid-feedback" th:errors="*{confirmPassword}"></div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Change password</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card mb-4" id="voice-pin" th:if="${me.role.name() != 'USER'}">
+    <!-- Staff only. RoleGuard keeps users off the PIN routes, and the service checks the role again. -->
+    <div class="card-body">
+      <h2 class="h5">
+        Voice PIN
+        <span class="badge" id="pin-state"
+              th:classappend="${profile.hasVoicePin} ? 'text-bg-success' : 'text-bg-secondary'"
+              th:text="${profile.hasVoicePin} ? 'PIN set' : 'No PIN'">No PIN</span>
+      </h2>
+      <p class="text-body-secondary">
+        You say this PIN on a voice call before an action is approved in your name.
+        It is stored in a form that cannot be read back, so it is never shown again.
+      </p>
+
+      <form th:action="@{/profile/pin}" th:object="${pinForm}" method="post" novalidate class="fixdesk-narrow">
+        <input th:replace="~{layout/fragments :: csrf}">
+
+        <div class="alert alert-danger" role="alert" th:each="message : ${#fields.globalErrors()}"
+             th:text="${message}">Error</div>
+
+        <!-- Neither the password nor the PIN is ever filled in again when the form comes back. -->
+        <div class="mb-3">
+          <label for="pinCurrentPassword" class="form-label">Current password</label>
+          <input type="password" id="pinCurrentPassword" name="currentPassword" class="form-control"
+                 th:classappend="${#fields.hasErrors('currentPassword')} ? 'is-invalid'"
+                 autocomplete="current-password" required>
+          <div class="invalid-feedback" th:errors="*{currentPassword}"></div>
+        </div>
+
+        <div class="mb-3">
+          <label for="pin" class="form-label" th:text="${profile.hasVoicePin} ? 'New PIN' : 'PIN'">PIN</label>
+          <input type="password" id="pin" name="pin" class="form-control"
+                 th:classappend="${#fields.hasErrors('pin')} ? 'is-invalid'"
+                 inputmode="numeric" autocomplete="off" required>
+          <div class="form-text">
+            Digits only<span th:if="${pinLengthRule != null}" th:text="', ' + ${pinLengthRule}"></span>.
+            Not one digit repeated and not a run such as 123456.
+          </div>
+          <div class="invalid-feedback" th:errors="*{pin}"></div>
+        </div>
+
+        <div class="mb-3">
+          <label for="confirmPin" class="form-label">PIN again</label>
+          <input type="password" id="confirmPin" name="confirmPin" class="form-control"
+                 th:classappend="${#fields.hasErrors('confirmPin')} ? 'is-invalid'"
+                 inputmode="numeric" autocomplete="off" required>
+          <div class="invalid-feedback" th:errors="*{confirmPin}"></div>
+        </div>
+
+        <button type="submit" class="btn btn-primary" th:text="${profile.hasVoicePin} ? 'Change PIN' : 'Set PIN'">Set PIN</button>
+      </form>
+
+      <form th:if="${profile.hasVoicePin}" th:action="@{/profile/pin/clear}" method="post" class="mt-3"
+            id="clear-pin">
+        <input th:replace="~{layout/fragments :: csrf}">
+        <button type="submit" class="btn btn-outline-danger">Remove PIN</button>
+        <span class="form-text ms-2">Without a PIN you cannot approve actions on a voice call.</span>
+      </form>
+    </div>
+  </div>
+</main>
+</body>
+</html>

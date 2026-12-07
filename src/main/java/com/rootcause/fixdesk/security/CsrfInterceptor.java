@@ -50,7 +50,8 @@ public class CsrfInterceptor implements HandlerInterceptor {
         }
         Long actorId = session.getAttribute(SessionUser.ATTR) instanceof SessionUser user ? user.id() : null;
         auditService.log(actorId, "CSRF_REJECTED", null, null,
-                request.getMethod() + " " + request.getRequestURI(), request.getRemoteAddr());
+                request.getMethod() + " " + AuditPaths.withoutParameters(request.getRequestURI()),
+                request.getRemoteAddr());
         response.sendError(HttpServletResponse.SC_FORBIDDEN);
         return false;
     }

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/base :: layout(~{::title}, ~{::main})}">
+<head>
+  <title>Users · FixDesk</title>
+</head>
+<body>
+<main>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Users</h1>
+    <a class="btn btn-primary" th:href="@{/admin/users/new}">New user</a>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-hover align-middle" id="users">
+      <thead>
+      <tr>
+        <th scope="col">Name</th>
+        <th scope="col">Email</th>
+        <th scope="col">Role</th>
+        <th scope="col">Account</th>
+        <th scope="col">Duty status</th>
+        <th scope="col">Created</th>
+        <th scope="col">Actions</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr th:each="u : ${users}" th:with="own=${u.id == session.currentUser.id}">
+        <td>
+          <span th:text="${u.name}">Name</span>
+          <span class="text-body-secondary" th:if="${own}">(you)</span>
+        </td>
+        <td th:text="${u.email}">name@example.com</td>
+        <td>
+          <span class="badge"
+                th:classappend="${u.role.name() == 'ADMIN'} ? 'text-bg-dark'
+                              : (${u.role.name() == 'TECHNICIAN'} ? 'text-bg-info' : 'text-bg-secondary')"
+                th:text="${#strings.capitalize(#strings.toLowerCase(u.role.name()))}">User</span>
+        </td>
+        <td>
+          <span class="badge" th:classappend="${u.active} ? 'text-bg-success' : 'text-bg-light border'"
+                th:text="${u.active} ? 'Active' : 'Inactive'">Active</span>
+        </td>
+        <!-- Only staff have a duty status. -->
+        <td th:text="${u.role.name() == 'USER'} ? '-' : ${u.dutyLabel()}">Off duty</td>
+        <td class="text-nowrap" th:text="${#temporals.format(u.createdAt, 'd MMM yyyy')}">1 Dec 2026</td>
+        <td>
+          <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-sm btn-outline-primary" th:href="@{/admin/users/{id}/edit(id=${u.id})}">Edit</a>
+            <!-- Accounts are never deleted. The service refuses the last active admin and your own account. -->
+            <form th:if="${u.active and !own}" th:action="@{/admin/users/{id}/deactivate(id=${u.id})}"
+                  method="post" class="m-0">
+              <input th:replace="~{layout/fragments :: csrf}">
+              <button type="submit" class="btn btn-sm btn-outline-danger">Deactivate</button>
+            </form>
+            <form th:if="${!u.active}" th:action="@{/admin/users/{id}/reactivate(id=${u.id})}"
+                  method="post" class="m-0">
+              <input th:replace="~{layout/fragments :: csrf}">
+              <button type="submit" class="btn btn-sm btn-outline-success">Reactivate</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+</body>
+</html>

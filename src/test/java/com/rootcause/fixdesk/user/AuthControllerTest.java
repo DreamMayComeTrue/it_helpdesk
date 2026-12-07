@@ -20,6 +20,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import com.rootcause.fixdesk.common.AuditService;
 import com.rootcause.fixdesk.common.ComingSoonController;
@@ -28,6 +29,8 @@ import com.rootcause.fixdesk.common.Role;
 import com.rootcause.fixdesk.security.CsrfTokens;
 import com.rootcause.fixdesk.security.PasswordService;
 import com.rootcause.fixdesk.security.SessionUser;
+import com.rootcause.fixdesk.ticket.TicketController;
+import com.rootcause.fixdesk.ticket.TicketService;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,7 +41,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** Login, register, logout and the interceptor chain, through MockMvc with mocked services. */
-@WebMvcTest(controllers = {AuthController.class, HomeController.class, ComingSoonController.class})
+@WebMvcTest(controllers = {AuthController.class, HomeController.class, ComingSoonController.class,
+        TicketController.class})
 class AuthControllerTest {
 
     private static final String TOKEN = "test-csrf-token";
@@ -52,10 +56,17 @@ class AuthControllerTest {
     private PasswordService passwordService;
     @MockitoBean
     private AuditService auditService;
+    /** /tickets/mine is the USER start page; an empty list is enough here. */
+    @MockitoBean
+    private TicketService ticketService;
 
     @BeforeEach
     void activeAccountsAndValidPasswords() {
-        when(userService.isActive(anyLong())).thenReturn(true);
+        // The database agrees with every test session, so AuthInterceptor lets them through.
+        when(userService.currentSessionUser(anyLong())).thenAnswer(invocation -> {
+            long id = invocation.getArgument(0);
+            return Stream.of(USER, TECH, ADMIN, SCRIPT).filter(known -> known.id() == id).findFirst();
+        });
         when(passwordService.validate(anyString())).thenReturn(Optional.empty());
     }
 
@@ -71,6 +82,7 @@ class AuthControllerTest {
     private static final SessionUser USER = new SessionUser(10, "Aina", Role.USER);
     private static final SessionUser TECH = new SessionUser(20, "Farid", Role.TECHNICIAN);
     private static final SessionUser ADMIN = new SessionUser(1, "Admin", Role.ADMIN);
+    private static final SessionUser SCRIPT = new SessionUser(11, "<script>alert(1)</script>", Role.USER);
 
     // ---- login ----
 
@@ -162,7 +174,7 @@ class AuthControllerTest {
 
     @Test
     void deactivatedAccountLosesItsSessionOnTheNextRequest() throws Exception {
-        when(userService.isActive(10L)).thenReturn(false);
+        when(userService.currentSessionUser(10L)).thenReturn(Optional.empty());
         MockHttpSession session = session(USER);
 
         mvc.perform(get("/tickets/mine").session(session)).andExpect(redirectedUrl("/login"));
@@ -191,9 +203,7 @@ class AuthControllerTest {
 
     @Test
     void userTextInTheLayoutIsEscaped() throws Exception {
-        SessionUser script = new SessionUser(11, "<script>alert(1)</script>", Role.USER);
-
-        mvc.perform(get("/tickets/mine").session(session(script)))
+        mvc.perform(get("/tickets/mine").session(session(SCRIPT)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(not(containsString("<script>alert(1)</script>"))))
                 .andExpect(content().string(containsString("&lt;script&gt;alert(1)&lt;/script&gt;")));

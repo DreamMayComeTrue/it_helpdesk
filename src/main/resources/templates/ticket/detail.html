@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/base :: layout(~{::title}, ~{::main})}">
+<head>
+  <title th:text="'Ticket #' + ${ticket.id} + ' · FixDesk'">Ticket · FixDesk</title>
+</head>
+<body>
+<main>
+  <p class="mb-2" th:if="${session.currentUser.role.name() == 'USER'}">
+    <a th:href="@{/tickets/mine}">Back to My Tickets</a>
+  </p>
+
+  <h1 class="h3 mb-2">
+    <span class="text-body-secondary" th:text="'#' + ${ticket.id}">#1</span>
+    <span th:text="${ticket.title}">Title</span>
+  </h1>
+  <div class="d-flex flex-wrap gap-2 mb-3" id="ticket-badges">
+    <span th:replace="~{ticket/fragments :: statusBadge(${ticket.status}, ${ticket.statusLabel()})}"></span>
+    <span th:replace="~{ticket/fragments :: priorityBadge(${ticket.priority})}"></span>
+    <span th:replace="~{ticket/fragments :: urgencyBadge(${ticket.urgencyLevel})}"></span>
+  </div>
+
+  <!-- FixDesk supports emergency response; it does not replace the emergency phones. -->
+  <div class="alert alert-danger" role="alert" id="danger-help"
+       th:if="${ticket.formInDanger and !ticket.statusFinal()}"
+       th:text="'If anyone is in danger right now, call campus security: ' + ${ticket.campusSecurityPhone}">
+    If anyone is in danger right now, call campus security.
+  </div>
+
+  <!-- The reporter's own actions. The service decides canEdit and canCancel and checks again on the POST. -->
+  <div class="d-flex flex-wrap gap-2 mb-3" id="owner-actions" th:if="${ticket.canEdit or ticket.canCancel}">
+    <a class="btn btn-outline-primary" th:if="${ticket.canEdit}"
+       th:href="@{/tickets/{id}/edit(id=${ticket.id})}">Edit</a>
+    <button type="button" class="btn btn-outline-danger" th:if="${ticket.canCancel}"
+            data-bs-toggle="collapse" data-bs-target="#cancel-panel"
+            aria-expanded="false" aria-controls="cancel-panel">Cancel ticket</button>
+  </div>
+
+  <div class="collapse mb-3" id="cancel-panel" th:if="${ticket.canCancel}"
+       th:classappend="${#fields.hasErrors('cancelForm.*')} ? 'show'">
+    <div class="card card-body">
+      <form th:action="@{/tickets/{id}/cancel(id=${ticket.id})}" th:object="${cancelForm}" method="post" novalidate>
+        <input th:replace="~{layout/fragments :: csrf}">
+        <div class="mb-3">
+          <label for="reason" class="form-label">Why are you cancelling? (optional)</label>
+          <textarea id="reason" class="form-control" rows="3" maxlength="500" th:field="*{reason}"
+                    th:errorclass="is-invalid"></textarea>
+          <div class="invalid-feedback" th:errors="*{reason}"></div>
+          <div class="form-text">A cancelled ticket cannot be opened again. Staff see the reason in the ticket history.</div>
+        </div>
+        <button type="submit" class="btn btn-danger">Confirm cancel</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-body">
+      <dl class="row mb-0">
+        <dt class="col-sm-3">Category</dt>
+        <dd class="col-sm-9" th:text="${ticket.categoryName}">Category</dd>
+
+        <dt class="col-sm-3">Location</dt>
+        <dd class="col-sm-9">
+          <span th:text="${ticket.locationBuilding} + ' - ' + ${ticket.locationName}">Location</span>
+          <th:block th:if="${ticket.locationCritical}">
+            <span class="badge text-bg-warning">Critical</span>
+            <span class="text-body-secondary" th:if="${ticket.locationCriticalNote != null}"
+                  th:text="${ticket.locationCriticalNote}">note</span>
+          </th:block>
+        </dd>
+
+        <dt class="col-sm-3">Reported by</dt>
+        <dd class="col-sm-9" th:text="${ticket.reporterName}">Reporter</dd>
+
+        <dt class="col-sm-3">Assigned to</dt>
+        <dd class="col-sm-9" th:text="${ticket.assigneeName != null} ? ${ticket.assigneeName} : 'Not assigned yet'">
+          Not assigned yet
+        </dd>
+
+        <dt class="col-sm-3">Created</dt>
+        <dd class="col-sm-9" th:text="${#temporals.format(ticket.createdAt, 'd MMM yyyy, HH:mm')}">1 Dec 2026, 09:00</dd>
+
+        <dt class="col-sm-3">Last updated</dt>
+        <dd class="col-sm-9" th:text="${#temporals.format(ticket.updatedAt, 'd MMM yyyy, HH:mm')}">1 Dec 2026, 09:00</dd>
+
+        <dt class="col-sm-3">Anyone in danger right now?</dt>
+        <dd class="col-sm-9" th:text="${ticket.formInDanger} ? 'Yes' : 'No'">No</dd>
+
+        <dt class="col-sm-3">Another way available?</dt>
+        <dd class="col-sm-9 mb-0" th:text="${ticket.formHasAlternative} ? 'Yes' : 'No'">Yes</dd>
+      </dl>
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Description</h2>
+      <!-- pre-wrap keeps the reporter's line breaks without turning them into markup. -->
+      <p class="mb-0" id="ticket-description" style="white-space: pre-wrap" th:text="${ticket.description}">Description</p>
+    </div>
+  </div>
+
+  <!-- Module 4 puts confirm, reopen and rate here. -->
+  <section id="ticket-actions" class="mb-3"></section>
+
+  <!-- Module 4 fills this with the status timeline. -->
+  <section id="ticket-timeline" class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Status history</h2>
+      <p class="text-body-secondary mb-0">Status history will appear here.</p>
+    </div>
+  </section>
+
+  <!-- Module 5 fills this with the comment thread. -->
+  <section id="ticket-comments" class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Comments</h2>
+      <p class="text-body-secondary mb-0">Comments will appear here.</p>
+    </div>
+  </section>
+</main>
+</body>
+</html>

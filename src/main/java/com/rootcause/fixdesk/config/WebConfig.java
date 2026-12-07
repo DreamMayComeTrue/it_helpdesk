@@ -34,6 +34,9 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
+        // First, so a redirect to /login and a 403 carry the headers too. Also on /login and /register.
+        registry.addInterceptor(new ResponseHeadersInterceptor()).order(0)
+                .excludePathPatterns(STATIC);
         registry.addInterceptor(authInterceptor).order(1)
                 .excludePathPatterns(STATIC).excludePathPatterns(NO_SESSION);
         registry.addInterceptor(roleGuard).order(2)

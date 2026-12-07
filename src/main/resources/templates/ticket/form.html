@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<!-- Shared by "new ticket" and "edit ticket": the controller sets ${editing}. -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/base :: layout(~{::title}, ~{::main})}">
+<head>
+  <title th:text="(${editing} ? 'Edit ticket' : 'New ticket') + ' · FixDesk'">New ticket · FixDesk</title>
+</head>
+<body>
+<main>
+  <h1 class="h3 mb-3" th:text="${editing} ? 'Edit ticket #' + ${ticketId} : 'Report a problem'">Report a problem</h1>
+
+  <!-- Knowledge-base seam: a plain GET to Module 6's search page. No knowledge-base code lives in this module. -->
+  <div class="card mb-4" id="kb-search" th:unless="${editing}">
+    <div class="card-body">
+      <h2 class="h5">Check the knowledge base first</h2>
+      <p class="text-body-secondary">Many common problems already have a fix you can try yourself.</p>
+      <form method="get" th:action="@{/kb}" class="d-flex gap-2" role="search">
+        <label for="kb-q" class="visually-hidden">Search articles</label>
+        <input type="search" id="kb-q" name="q" class="form-control" maxlength="100"
+               placeholder="For example: cannot connect to Wi-Fi">
+        <button type="submit" class="btn btn-outline-primary text-nowrap">Search articles</button>
+      </form>
+    </div>
+  </div>
+
+  <form th:action="${editing} ? @{/tickets/{id}/edit(id=${ticketId})} : @{/tickets/new}"
+        th:object="${form}" method="post" novalidate id="ticket-form">
+    <input th:replace="~{layout/fragments :: csrf}">
+
+    <div class="alert alert-danger" role="alert" th:each="message : ${#fields.globalErrors()}"
+         th:text="${message}">Error</div>
+
+    <div class="mb-3">
+      <label for="title" class="form-label">Title</label>
+      <input type="text" id="title" class="form-control" th:field="*{title}" th:errorclass="is-invalid"
+             minlength="5" maxlength="150" required>
+      <div class="form-text">A short summary, for example "Projector in Lecture Room 1 will not turn on".</div>
+      <div class="invalid-feedback" th:errors="*{title}"></div>
+    </div>
+
+    <div class="row">
+      <div class="col-md-6 mb-3">
+        <label for="categoryId" class="form-label">Category</label>
+        <select id="categoryId" class="form-select" th:field="*{categoryId}" th:errorclass="is-invalid" required>
+          <option value="">Choose a category</option>
+          <option th:each="category : ${options.categories}" th:value="${category.id}"
+                  th:text="${category.name}">Network</option>
+        </select>
+        <div class="invalid-feedback" th:errors="*{categoryId}"></div>
+      </div>
+
+      <div class="col-md-6 mb-3">
+        <label for="locationId" class="form-label">Location</label>
+        <select id="locationId" class="form-select" th:field="*{locationId}" th:errorclass="is-invalid" required>
+          <option value="">Choose a location</option>
+          <option th:each="location : ${options.locations}" th:value="${location.id}"
+                  th:text="${location.building} + ' - ' + ${location.name} + (${location.critical} ? ' (critical)' : '')">
+            Block A - Computer Lab 1</option>
+        </select>
+        <div class="invalid-feedback" th:errors="*{locationId}"></div>
+      </div>
+    </div>
+
+    <div class="mb-3">
+      <label for="description" class="form-label">Description</label>
+      <textarea id="description" class="form-control" rows="6" th:field="*{description}"
+                th:errorclass="is-invalid" minlength="10" maxlength="5000" required></textarea>
+      <div class="form-text">What happened, what you already tried, and when you need it working.</div>
+      <div class="invalid-feedback" th:errors="*{description}"></div>
+    </div>
+
+    <!-- New ticket only: attachment (not available yet) and the two safety questions. -->
+    <th:block th:unless="${editing}">
+      <div class="mb-3">
+        <label for="attachment" class="form-label">Attachment (images or PDF, up to 5 MB): available soon</label>
+        <input type="file" id="attachment" class="form-control" disabled>
+      </div>
+
+      <fieldset class="mb-3">
+        <legend class="form-label fs-6">Is anyone in danger right now?</legend>
+        <div class="form-check form-check-inline">
+          <input class="form-check-input" type="radio" id="formInDangerYes" th:field="*{formInDanger}"
+                 value="true" th:errorclass="is-invalid">
+          <label class="form-check-label" for="formInDangerYes">Yes, someone is in danger</label>
+        </div>
+        <div class="form-check form-check-inline">
+          <input class="form-check-input" type="radio" id="formInDangerNo" th:field="*{formInDanger}"
+                 value="false" th:errorclass="is-invalid">
+          <label class="form-check-label" for="formInDangerNo">No</label>
+        </div>
+        <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('formInDanger')}"
+             th:errors="*{formInDanger}"></div>
+      </fieldset>
+
+      <!-- Hidden until "Yes" is picked (static/js/ticket-form.js). Without JavaScript the copy below is always shown. -->
+      <div id="danger-help" class="alert alert-danger" role="alert"
+           th:classappend="${form.formInDanger == true} ? '' : 'd-none'"
+           th:text="'If anyone is in danger right now, call campus security: ' + ${options.campusSecurityPhone}">
+        If anyone is in danger right now, call campus security.
+      </div>
+      <noscript>
+        <div class="alert alert-danger" role="alert"
+             th:text="'If anyone is in danger right now, call campus security: ' + ${options.campusSecurityPhone}">
+          If anyone is in danger right now, call campus security.
+        </div>
+      </noscript>
+
+      <fieldset class="mb-4">
+        <legend class="form-label fs-6">Is there another way (for example stairs or another room)?</legend>
+        <div class="form-check form-check-inline">
+          <input class="form-check-input" type="radio" id="formHasAlternativeYes"
+                 th:field="*{formHasAlternative}" value="true" th:errorclass="is-invalid">
+          <label class="form-check-label" for="formHasAlternativeYes">Yes</label>
+        </div>
+        <div class="form-check form-check-inline">
+          <input class="form-check-input" type="radio" id="formHasAlternativeNo"
+                 th:field="*{formHasAlternative}" value="false" th:errorclass="is-invalid">
+          <label class="form-check-label" for="formHasAlternativeNo">No, this is the only way</label>
+        </div>
+        <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('formHasAlternative')}"
+             th:errors="*{formHasAlternative}"></div>
+      </fieldset>
+    </th:block>
+
+    <!-- Edit: the safety answers are shown but cannot be changed (they may already have started an escalation). -->
+    <div class="card mb-4" id="safety-answers" th:if="${editing}">
+      <div class="card-body">
+        <dl class="row mb-2">
+          <dt class="col-sm-5">Anyone in danger right now?</dt>
+          <dd class="col-sm-7" th:text="${ticket.formInDanger} ? 'Yes' : 'No'">No</dd>
+          <dt class="col-sm-5">Another way available?</dt>
+          <dd class="col-sm-7 mb-0" th:text="${ticket.formHasAlternative} ? 'Yes' : 'No'">Yes</dd>
+        </dl>
+        <p class="form-text mb-0">
+          These two answers cannot be changed after a ticket is submitted. If one of them is wrong,
+          cancel this ticket and report the problem again.
+        </p>
+      </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary" th:text="${editing} ? 'Save changes' : 'Submit ticket'">Submit ticket</button>
+    <a class="btn btn-link" th:href="${editing} ? @{/tickets/{id}(id=${ticketId})} : @{/tickets/mine}">Back</a>
+  </form>
+
+  <script th:src="@{/js/ticket-form.js}" th:unless="${editing}"></script>
+</main>
+</body>
+</html>

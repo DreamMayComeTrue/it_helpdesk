@@ -5,20 +5,13 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
 /**
- * TEMPORARY. Placeholders for the three start pages, so login leads somewhere
- * before the modules exist. When a module's real controller maps one of these
+ * TEMPORARY. Placeholders for the start pages of modules that are not built yet,
+ * so login leads somewhere. When a module's real controller maps one of these
  * URLs, delete that one method here (two controllers on the same URL stop the
- * application from starting). Delete this class once all three are gone.
+ * application from starting). Delete this class once every method is gone.
  */
 @Controller
 public class ComingSoonController {
-
-    // Module 2 (ticket submission) replaces this.
-    @GetMapping("/tickets/mine")
-    public String myTickets(Model model) {
-        return page(model, "My Tickets");
-    }
-
 
     // Module 3 (AI triage and assignment) replaces this.
     @GetMapping("/triage/queue")

@@ -170,6 +170,27 @@ class UserServiceImplTest {
     }
 
     @Test
+    void currentSessionUserReturnsTheFreshNameAndRoleOfAnActiveAccount() {
+        when(userDao.findById(5)).thenReturn(Optional.of(user(true, Role.TECHNICIAN)));
+
+        assertThat(service.currentSessionUser(5)).contains(new SessionUser(5, "Aina", Role.TECHNICIAN));
+    }
+
+    @Test
+    void currentSessionUserIsEmptyForADeactivatedAccount() {
+        when(userDao.findById(5)).thenReturn(Optional.of(user(false, Role.ADMIN)));
+
+        assertThat(service.currentSessionUser(5)).isEmpty();
+    }
+
+    @Test
+    void currentSessionUserIsEmptyForAMissingAccount() {
+        when(userDao.findById(6)).thenReturn(Optional.empty());
+
+        assertThat(service.currentSessionUser(6)).isEmpty();
+    }
+
+    @Test
     void logoutIsAudited() {
         service.recordLogout(new SessionUser(5, "Aina", Role.USER), IP);
 

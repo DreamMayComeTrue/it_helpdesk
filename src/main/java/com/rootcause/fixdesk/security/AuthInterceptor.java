@@ -1,5 +1,7 @@
 package com.rootcause.fixdesk.security;
 
+import java.util.Optional;
+
 import com.rootcause.fixdesk.user.UserService;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -11,8 +13,9 @@ import org.springframework.web.servlet.HandlerInterceptor;
 
 /**
  * First link of the authorization chain: is there a valid session?
- * No session: redirect to the login page. Account deactivated since login:
- * the session is ended on its next request.
+ * No session: redirect to the login page. Account deactivated since login, or its
+ * role changed: the session is ended on its next request, so old rights never
+ * outlive the change. A changed name only refreshes the copy in the session.
  */
 @Component
 public class AuthInterceptor implements HandlerInterceptor {
@@ -32,10 +35,16 @@ public class AuthInterceptor implements HandlerInterceptor {
             response.sendRedirect(request.getContextPath() + "/login");
             return false;
         }
-        if (!userService.isActive(user.id())) {
+        Optional<SessionUser> current = userService.currentSessionUser(user.id());
+        if (current.isEmpty() || current.get().role() != user.role()) {
+            // Deactivated, deleted, promoted or demoted: log in again to get the right menu and rights.
             session.invalidate();
             response.sendRedirect(request.getContextPath() + "/login");
             return false;
+        }
+        if (!current.get().equals(user)) {
+            // Only the name differs (an admin edited it).
+            session.setAttribute(SessionUser.ATTR, current.get());
         }
         return true;
     }

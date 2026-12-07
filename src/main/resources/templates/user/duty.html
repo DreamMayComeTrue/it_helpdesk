@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/base :: layout(~{::title}, ~{::main})}">
+<head>
+  <title>Duty Status · FixDesk</title>
+</head>
+<body>
+<main>
+  <h1 class="h3 mb-3">Duty Status</h1>
+
+  <div class="card mb-4" id="own-duty">
+    <div class="card-body">
+      <h2 class="h5">Your status</h2>
+      <p class="mb-3">
+        <span th:replace="~{user/fragments :: dutyBadge(${own.dutyStatus}, ${own.dutyLabel()})}"></span>
+        <span class="text-body-secondary ms-2"
+              th:text="${own.dutyUpdatedAt != null}
+                       ? 'since ' + ${#temporals.format(own.dutyUpdatedAt, 'd MMM yyyy, HH:mm')} : 'not set yet'">
+          since 1 Dec 2026, 09:00</span>
+      </p>
+
+      <form th:action="@{/duty}" th:object="${dutyForm}" method="post" novalidate>
+        <input th:replace="~{layout/fragments :: csrf}">
+
+        <fieldset class="mb-3">
+          <legend class="form-label fs-6">Change it to</legend>
+          <div class="form-check" th:each="s : ${statuses}">
+            <input class="form-check-input" type="radio" th:field="*{status}" th:value="${s.name()}"
+                   th:errorclass="is-invalid">
+            <label class="form-check-label" th:for="${#ids.prev('status')}" th:text="${s.label()}">On duty</label>
+          </div>
+          <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('status')}" th:errors="*{status}"></div>
+        </fieldset>
+
+        <button type="submit" class="btn btn-primary">Save</button>
+        <p class="form-text mb-0 mt-2">Only your status is stored. Never enter a reason for leave.</p>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admins only: the service returns this list to nobody else. -->
+  <div class="card mb-4" id="staff-duty" th:if="${staff != null}">
+    <div class="card-body">
+      <h2 class="h5">All active staff</h2>
+      <p class="text-body-secondary">
+        Urgent alerts go to people who are on duty first, then to busy ones.
+        Nobody who is off duty or on leave is contacted.
+      </p>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Role</th>
+            <th scope="col">Status</th>
+            <th scope="col">Updated</th>
+            <th scope="col">Set status</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr th:each="row : ${staff}">
+            <td th:text="${row.name}">Name</td>
+            <td th:text="${#strings.capitalize(#strings.toLowerCase(row.role.name()))}">Technician</td>
+            <td><span th:replace="~{user/fragments :: dutyBadge(${row.dutyStatus}, ${row.dutyLabel()})}"></span></td>
+            <td class="text-nowrap"
+                th:text="${row.dutyUpdatedAt != null}
+                         ? ${#temporals.format(row.dutyUpdatedAt, 'd MMM yyyy, HH:mm')} : '-'">1 Dec 2026, 09:00</td>
+            <td>
+              <form th:action="@{/duty/{id}(id=${row.id})}" method="post" class="d-flex gap-2 m-0">
+                <input th:replace="~{layout/fragments :: csrf}">
+                <select name="status" class="form-select form-select-sm w-auto"
+                        th:aria-label="'Duty status of ' + ${row.name}">
+                  <option th:each="s : ${statuses}" th:value="${s.name()}" th:text="${s.label()}"
+                          th:selected="${s.name() == row.dutyStatus}">On duty</option>
+                </select>
+                <button type="submit" class="btn btn-sm btn-outline-primary">Save</button>
+              </form>
+            </td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+</body>
+</html>

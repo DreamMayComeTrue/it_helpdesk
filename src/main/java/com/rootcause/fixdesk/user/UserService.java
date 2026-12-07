@@ -24,6 +24,13 @@ public interface UserService {
     /** False when the account was deactivated or deleted; used to end stale sessions. */
     boolean isActive(long userId);
 
+    /**
+     * The identity as the database has it now (id, name, role). Empty when the account
+     * was deactivated or no longer exists. AuthInterceptor compares it with the copy in
+     * the session on every request, so a role change does not wait for the session to end.
+     */
+    Optional<SessionUser> currentSessionUser(long userId);
+
     /** Writes the logout to the audit log. The controller invalidates the session. */
     void recordLogout(SessionUser user, String ip);
 }

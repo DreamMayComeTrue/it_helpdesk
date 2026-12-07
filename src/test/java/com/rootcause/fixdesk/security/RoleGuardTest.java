@@ -13,6 +13,7 @@ import com.rootcause.fixdesk.common.Role;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.http.server.PathContainer;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -42,8 +43,17 @@ class RoleGuardTest {
             "/reports/export,        false, true,  true",
             "/kb,                    true,  true,  true",
             "/kb/12,                 true,  true,  true",
-            "/tickets/mine,          true,  true,  true",
+            "/tickets/mine,          true,  false, false",
+            "/tickets/new,           true,  false, false",
+            "/tickets/5/edit,        true,  false, false",
+            "/tickets/5/cancel,      true,  false, false",
             "/tickets/5,             true,  true,  true",
+            "/tickets/5/attachment,  true,  true,  true",
+            "/duty/5,                false, false, true",
+            "/profile/pin,           false, true,  true",
+            "/profile/pin/clear,     false, true,  true",
+            "/profile/password,      true,  true,  true",
+            "/admin/locations/3/edit, false, false, true",
             "/profile,               true,  true,  true",
             "/notifications,         true,  true,  true",
     })
@@ -82,6 +92,20 @@ class RoleGuardTest {
 
         assertThat(guard.preHandle(request, response, new Object())).isFalse();
         assertThat(response.getStatus()).isEqualTo(403);
+    }
+
+    @Test
+    void aSessionIdInTheUrlNeverReachesTheAuditDetail() throws Exception {
+        MockHttpServletRequest request = requestAs(new SessionUser(42, "Aina", Role.USER),
+                "/admin;x=1/users;jsessionid=ABC123");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        assertThat(guard.preHandle(request, response, new Object())).isFalse();
+
+        ArgumentCaptor<String> detail = ArgumentCaptor.forClass(String.class);
+        verify(audit).log(eq(42L), eq("ACCESS_DENIED"), any(), any(), detail.capture(), eq("127.0.0.1"));
+        assertThat(detail.getValue()).isEqualTo("GET /admin/users")
+                .doesNotContainIgnoringCase("jsessionid").doesNotContain("ABC123").doesNotContain(";");
     }
 
     @Test

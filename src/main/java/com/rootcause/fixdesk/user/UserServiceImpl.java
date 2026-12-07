@@ -83,6 +83,13 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    public Optional<SessionUser> currentSessionUser(long userId) {
+        return userDao.findById(userId)
+                .filter(User::active)
+                .map(user -> new SessionUser(user.id(), user.name(), user.role()));
+    }
+
+    @Override
     public void recordLogout(SessionUser user, String ip) {
         auditService.log(user.id(), "LOGOUT", "USER", user.id(), null, ip);
     }

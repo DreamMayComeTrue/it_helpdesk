@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<!-- Shared by "new location" and "edit location": the controller sets ${editing}. -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/base :: layout(~{::title}, ~{::main})}">
+<head>
+  <title th:text="(${editing} ? 'Edit location' : 'New location') + ' · FixDesk'">New location · FixDesk</title>
+</head>
+<body>
+<main class="fixdesk-narrow">
+  <h1 class="h3 mb-3" th:text="${editing} ? 'Edit location' : 'New location'">New location</h1>
+
+  <form th:action="${editing} ? @{/admin/locations/{id}/edit(id=${locationId})} : @{/admin/locations/new}"
+        th:object="${form}" method="post" novalidate id="location-form">
+    <input th:replace="~{layout/fragments :: csrf}">
+
+    <div class="alert alert-danger" role="alert" th:each="message : ${#fields.globalErrors()}"
+         th:text="${message}">Error</div>
+
+    <div class="mb-3">
+      <label for="name" class="form-label">Name</label>
+      <input type="text" id="name" class="form-control" th:field="*{name}" th:errorclass="is-invalid"
+             maxlength="100" required>
+      <div class="form-text">The room or facility, for example "Computer Lab 1".</div>
+      <div class="invalid-feedback" th:errors="*{name}"></div>
+    </div>
+
+    <div class="mb-3">
+      <label for="building" class="form-label">Building</label>
+      <input type="text" id="building" class="form-control" th:field="*{building}" th:errorclass="is-invalid"
+             maxlength="100" required>
+      <div class="invalid-feedback" th:errors="*{building}"></div>
+    </div>
+
+    <div class="mb-3">
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" id="critical" th:field="*{critical}"
+               th:errorclass="is-invalid">
+        <label class="form-check-label" for="critical">Critical</label>
+      </div>
+      <div class="form-text">A fault here can cut people off, so its tickets are treated as urgent.</div>
+      <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('critical')}" th:errors="*{critical}"></div>
+    </div>
+
+    <div class="mb-3">
+      <label for="criticalNote" class="form-label">Why is it critical?</label>
+      <input type="text" id="criticalNote" class="form-control" th:field="*{criticalNote}" maxlength="255"
+             th:classappend="${#fields.hasErrors('criticalNote') or #fields.hasErrors('noteGivenWhenCritical')} ? 'is-invalid'">
+      <div class="form-text">For example "only access to floors 2 to 5". Kept only while the location is critical.</div>
+      <div class="invalid-feedback" th:errors="*{criticalNote}"></div>
+      <div class="invalid-feedback" th:errors="*{noteGivenWhenCritical}"></div>
+    </div>
+
+    <div class="mb-4">
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" id="hidden" th:field="*{hidden}"
+               th:errorclass="is-invalid">
+        <label class="form-check-label" for="hidden">Hidden</label>
+      </div>
+      <div class="form-text">Hidden locations are not offered on the ticket form. Existing tickets keep them.</div>
+      <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('hidden')}" th:errors="*{hidden}"></div>
+    </div>
+
+    <button type="submit" class="btn btn-primary" th:text="${editing} ? 'Save changes' : 'Create location'">Create location</button>
+    <a class="btn btn-link" th:href="@{/admin/locations}">Back</a>
+  </form>
+</main>
+</body>
+</html>

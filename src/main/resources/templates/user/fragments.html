@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Badge for a staff member's duty status. Use it like this:
+       <span th:replace="~{user/fragments :: dutyBadge(${row.dutyStatus}, ${row.dutyLabel()})}"></span>   -->
+<span th:fragment="dutyBadge(status, label)" class="badge"
+      th:classappend="${status == 'ON_DUTY'} ? 'text-bg-success'
+                    : (${status == 'BUSY'} ? 'text-bg-warning'
+                    : (${status == 'ON_LEAVE'} ? 'text-bg-light border' : 'text-bg-secondary'))"
+      th:text="${label}">Status</span>
+
+</body>
+</html>

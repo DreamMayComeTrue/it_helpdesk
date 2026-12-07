@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Badges shared by the ticket pages. Use them like this:
+       <span th:replace="~{ticket/fragments :: statusBadge(${t.status}, ${t.statusLabel()})}"></span>   -->
+
+<span th:fragment="statusBadge(status, label)" class="badge"
+      th:classappend="${status == 'OPEN'} ? 'text-bg-primary'
+                    : (${status == 'IN_PROGRESS'} ? 'text-bg-info'
+                    : (${status == 'RESOLVED'} ? 'text-bg-success' : 'text-bg-secondary'))"
+      th:text="${label}">Status</span>
+
+<!-- PENDING means the assessment (Module 3) has not set a priority yet. -->
+<span th:fragment="priorityBadge(priority)" class="badge"
+      th:classappend="${priority == 'CRITICAL'} ? 'text-bg-danger'
+                    : (${priority == 'HIGH'} ? 'text-bg-warning'
+                    : (${priority == 'MEDIUM'} ? 'text-bg-info'
+                    : (${priority == 'LOW'} ? 'text-bg-secondary' : 'text-bg-light border')))"
+      th:text="${priority == 'PENDING'} ? 'Being assessed' : ${#strings.capitalize(#strings.toLowerCase(priority))}">Priority</span>
+
+<!-- Shown only when the ticket is urgent. -->
+<span th:fragment="urgencyBadge(level)" class="badge"
+      th:if="${level != null and level != 'NONE'}"
+      th:classappend="${level == 'LIFE_SAFETY'} ? 'text-bg-danger' : 'text-bg-warning'"
+      th:text="${level == 'LIFE_SAFETY'} ? 'Life safety' : 'Access critical'">Urgency</span>
+
+</body>
+</html>

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/base :: layout(~{::title}, ~{::main})}">
+<head>
+  <title>Locations · FixDesk</title>
+</head>
+<body>
+<main>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Locations</h1>
+    <a class="btn btn-primary" th:href="@{/admin/locations/new}">New location</a>
+  </div>
+
+  <p class="text-body-secondary">
+    A critical location is one whose failure cuts people off, for example the only lift to the upper floors.
+    Locations are never deleted, because tickets refer to them: hide one to stop offering it on the ticket form.
+  </p>
+
+  <div class="card" th:if="${#lists.isEmpty(locations)}">
+    <div class="card-body text-center py-5">
+      <p class="mb-0">There are no locations yet.</p>
+    </div>
+  </div>
+
+  <div class="table-responsive" th:unless="${#lists.isEmpty(locations)}">
+    <table class="table table-hover align-middle" id="locations">
+      <thead>
+      <tr>
+        <th scope="col">Building</th>
+        <th scope="col">Name</th>
+        <th scope="col">Critical</th>
+        <th scope="col">Ticket form</th>
+        <th scope="col">Actions</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr th:each="l : ${locations}">
+        <td th:text="${l.building}">Block A</td>
+        <td th:text="${l.name}">Computer Lab 1</td>
+        <td>
+          <th:block th:if="${l.critical}">
+            <span class="badge text-bg-warning">Critical</span>
+            <span class="text-body-secondary" th:if="${l.criticalNote != null}" th:text="${l.criticalNote}">note</span>
+          </th:block>
+        </td>
+        <td>
+          <span class="badge" th:classappend="${l.hidden} ? 'text-bg-secondary' : 'text-bg-success'"
+                th:text="${l.hidden} ? 'Hidden' : 'Offered'">Offered</span>
+        </td>
+        <td>
+          <a class="btn btn-sm btn-outline-primary" th:href="@{/admin/locations/{id}/edit(id=${l.id})}">Edit</a>
+        </td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+</body>
+</html>

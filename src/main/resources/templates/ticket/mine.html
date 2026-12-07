@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/base :: layout(~{::title}, ~{::main})}">
+<head>
+  <title>My Tickets · FixDesk</title>
+</head>
+<body>
+<main>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">My Tickets</h1>
+    <a class="btn btn-primary" th:href="@{/tickets/new}">Report a problem</a>
+  </div>
+
+  <div class="card" th:if="${#lists.isEmpty(tickets)}">
+    <div class="card-body text-center py-5">
+      <p class="mb-3">You have not reported any problems yet.</p>
+      <a class="btn btn-outline-primary" th:href="@{/tickets/new}">Create your first ticket</a>
+    </div>
+  </div>
+
+  <div class="table-responsive" th:unless="${#lists.isEmpty(tickets)}">
+    <table class="table table-hover align-middle" id="my-tickets">
+      <thead>
+      <tr>
+        <th scope="col">#</th>
+        <th scope="col">Title</th>
+        <th scope="col">Category</th>
+        <th scope="col">Location</th>
+        <th scope="col">Status</th>
+        <th scope="col">Priority</th>
+        <th scope="col">Created</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr th:each="t : ${tickets}">
+        <td><a th:href="@{/tickets/{id}(id=${t.id})}" th:text="'#' + ${t.id}">#1</a></td>
+        <td>
+          <a class="text-decoration-none" th:href="@{/tickets/{id}(id=${t.id})}" th:text="${t.title}">Title</a>
+          <span th:replace="~{ticket/fragments :: urgencyBadge(${t.urgencyLevel})}"></span>
+        </td>
+        <td th:text="${t.categoryName}">Category</td>
+        <td th:text="${t.building} + ' - ' + ${t.locationName}">Location</td>
+        <td><span th:replace="~{ticket/fragments :: statusBadge(${t.status}, ${t.statusLabel()})}"></span></td>
+        <td><span th:replace="~{ticket/fragments :: priorityBadge(${t.priority})}"></span></td>
+        <td class="text-nowrap" th:text="${#temporals.format(t.createdAt, 'd MMM yyyy, HH:mm')}">1 Dec 2026, 09:00</td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+</body>
+</html>

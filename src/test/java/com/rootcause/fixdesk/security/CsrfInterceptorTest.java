@@ -16,6 +16,7 @@ import jakarta.servlet.DispatcherType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
@@ -91,6 +92,19 @@ class CsrfInterceptorTest {
         interceptor.preHandle(request, response, new Object());
 
         verify(audit).log(eq(7L), eq("CSRF_REJECTED"), any(), any(), any(), any());
+    }
+
+    @Test
+    void aSessionIdInTheUrlNeverReachesTheAuditDetail() throws Exception {
+        MockHttpServletRequest request =
+                new MockHttpServletRequest("POST", "/profile/password;jsessionid=ABC123");
+
+        assertThat(interceptor.preHandle(request, response, new Object())).isFalse();
+
+        ArgumentCaptor<String> detail = ArgumentCaptor.forClass(String.class);
+        verify(audit).log(isNull(), eq("CSRF_REJECTED"), any(), any(), detail.capture(), eq("127.0.0.1"));
+        assertThat(detail.getValue()).isEqualTo("POST /profile/password")
+                .doesNotContainIgnoringCase("jsessionid").doesNotContain("ABC123").doesNotContain(";");
     }
 
     @Test
