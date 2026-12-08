@@ -107,3 +107,105 @@ INSERT INTO kb_articles (id, title, body, category_id, author_id, published, cre
       'Check that the power cable is pushed in at the back of the PC and that the wall socket is switched on. Look at the monitor too, because a monitor that is off or set to the wrong input looks like a PC that will not start. Hold the power button for ten seconds, let go, then press it once. If you hear beeps or the power light blinks, count them and write the number down. Do not open the case and do not move the PC to another desk. Use another PC for now and report a problem with the lab name and the label on the PC.',
       3, 3, FALSE, NOW() - INTERVAL 2 DAY)
 ON DUPLICATE KEY UPDATE id = id;
+
+-- ---------------------------------------------------------------------------
+-- Demo history: finished tickets of the last four weeks, so the dashboard and
+-- the audit pages have resolutions, ratings and staff figures to show. The ids
+-- start at 101, so they never meet a ticket made while trying the system.
+--   101-106  closed by their reporter, five of them rated
+--   107-108  resolved, waiting for the reporter to confirm
+--   109      cancelled by its reporter before anybody took it
+-- Their priority and both safety answers are set, so no assessment runs on them.
+-- The description is the title with a full stop: no personal data.
+-- ---------------------------------------------------------------------------
+INSERT INTO tickets
+  (id, title, description, category_id, location_id, reporter_id, assignee_id, status, priority, priority_score, priority_source, form_in_danger, form_has_alternative, urgency_level, danger_now, sole_access_lost, resolution_note, rating, created_at, closed_at)
+VALUES
+  (101, 'Projector flickers in Lecture Room 2', 'Projector flickers in Lecture Room 2.',
+        2, 5, 8, 2, 'CLOSED', 'MEDIUM', 55, 'RULES', FALSE, TRUE, 'NONE', FALSE, FALSE, 'Fixed on site.', 5,
+        NOW() - INTERVAL 27 DAY, NOW() - INTERVAL 27 DAY + INTERVAL 1 DAY + INTERVAL 4 HOUR),
+  (102, 'Cannot log in to the student portal', 'Cannot log in to the student portal.',
+        4, 1, 5, 3, 'CLOSED', 'LOW', 30, 'RULES', FALSE, TRUE, 'NONE', FALSE, FALSE, 'Fixed on site.', 4,
+        NOW() - INTERVAL 24 DAY, NOW() - INTERVAL 24 DAY + INTERVAL 1 DAY + INTERVAL 4 HOUR),
+  (103, 'Lab PC shows a blue screen', 'Lab PC shows a blue screen.',
+        3, 3, 6, 2, 'CLOSED', 'MEDIUM', 50, 'RULES', FALSE, TRUE, 'NONE', FALSE, FALSE, 'Fixed on site.', 3,
+        NOW() - INTERVAL 20 DAY, NOW() - INTERVAL 20 DAY + INTERVAL 1 DAY + INTERVAL 4 HOUR),
+  (104, 'Wi-Fi slow in the Faculty Office', 'Wi-Fi slow in the Faculty Office.',
+        1, 6, 7, 3, 'CLOSED', 'HIGH', 75, 'ADMIN', FALSE, TRUE, 'NONE', FALSE, FALSE, 'Fixed on site.', 4,
+        NOW() - INTERVAL 16 DAY, NOW() - INTERVAL 16 DAY + INTERVAL 1 DAY + INTERVAL 4 HOUR),
+  (105, 'Printer jams on every page', 'Printer jams on every page.',
+        6, 6, 8, 4, 'CLOSED', 'LOW', 25, 'RULES', FALSE, TRUE, 'NONE', FALSE, FALSE, 'Fixed on site.', 2,
+        NOW() - INTERVAL 13 DAY, NOW() - INTERVAL 13 DAY + INTERVAL 1 DAY + INTERVAL 4 HOUR),
+  (106, 'Install Python in Computer Lab 3', 'Install Python in Computer Lab 3.',
+        5, 3, 5, 2, 'CLOSED', 'LOW', 30, 'RULES', FALSE, TRUE, 'NONE', FALSE, FALSE, 'Fixed on site.', NULL,
+        NOW() - INTERVAL 10 DAY, NOW() - INTERVAL 10 DAY + INTERVAL 1 DAY + INTERVAL 4 HOUR),
+  (107, 'No sound from the speakers in Lecture Room 1', 'No sound from the speakers in Lecture Room 1.',
+        2, 4, 6, 3, 'RESOLVED', 'MEDIUM', 55, 'RULES', FALSE, TRUE, 'NONE', FALSE, FALSE, 'Fixed on site.', NULL,
+        NOW() - INTERVAL 6 DAY, NULL),
+  (108, 'Network port dead in Computer Lab 1', 'Network port dead in Computer Lab 1.',
+        1, 1, 7, 2, 'RESOLVED', 'HIGH', 70, 'RULES', FALSE, TRUE, 'NONE', FALSE, FALSE, 'Fixed on site.', NULL,
+        NOW() - INTERVAL 4 DAY, NULL),
+  (109, 'New account for a visiting lecturer', 'New account for a visiting lecturer.',
+        4, 6, 8, NULL, 'CANCELLED', 'LOW', 30, 'RULES', FALSE, TRUE, 'NONE', FALSE, FALSE, NULL, NULL,
+        NOW() - INTERVAL 5 DAY, NULL)
+ON DUPLICATE KEY UPDATE id = id;
+
+-- ---------------------------------------------------------------------------
+-- The status changes of the demo history, in ticket order. Each ticket starts
+-- with its "(new) to OPEN" row by the reporter.
+--   101-108  the assignee starts it after one hour and resolves it after one day
+--   101-106  the reporter confirms the fix four hours later, which closes it
+--   109      the reporter cancels it after two hours
+-- ---------------------------------------------------------------------------
+INSERT INTO ticket_status_history (id, ticket_id, from_status, to_status, changed_by, note, changed_at) VALUES
+  (101, 101, NULL,          'OPEN',        8, NULL, NOW() - INTERVAL 27 DAY),
+  (102, 101, 'OPEN',        'IN_PROGRESS', 2, NULL, NOW() - INTERVAL 27 DAY + INTERVAL 1 HOUR),
+  (103, 101, 'IN_PROGRESS', 'RESOLVED',    2, NULL, NOW() - INTERVAL 27 DAY + INTERVAL 1 DAY),
+  (104, 101, 'RESOLVED',    'CLOSED',      8, NULL, NOW() - INTERVAL 27 DAY + INTERVAL 1 DAY + INTERVAL 4 HOUR),
+  (105, 102, NULL,          'OPEN',        5, NULL, NOW() - INTERVAL 24 DAY),
+  (106, 102, 'OPEN',        'IN_PROGRESS', 3, NULL, NOW() - INTERVAL 24 DAY + INTERVAL 1 HOUR),
+  (107, 102, 'IN_PROGRESS', 'RESOLVED',    3, NULL, NOW() - INTERVAL 24 DAY + INTERVAL 1 DAY),
+  (108, 102, 'RESOLVED',    'CLOSED',      5, NULL, NOW() - INTERVAL 24 DAY + INTERVAL 1 DAY + INTERVAL 4 HOUR),
+  (109, 103, NULL,          'OPEN',        6, NULL, NOW() - INTERVAL 20 DAY),
+  (110, 103, 'OPEN',        'IN_PROGRESS', 2, NULL, NOW() - INTERVAL 20 DAY + INTERVAL 1 HOUR),
+  (111, 103, 'IN_PROGRESS', 'RESOLVED',    2, NULL, NOW() - INTERVAL 20 DAY + INTERVAL 1 DAY),
+  (112, 103, 'RESOLVED',    'CLOSED',      6, NULL, NOW() - INTERVAL 20 DAY + INTERVAL 1 DAY + INTERVAL 4 HOUR),
+  (113, 104, NULL,          'OPEN',        7, NULL, NOW() - INTERVAL 16 DAY),
+  (114, 104, 'OPEN',        'IN_PROGRESS', 3, NULL, NOW() - INTERVAL 16 DAY + INTERVAL 1 HOUR),
+  (115, 104, 'IN_PROGRESS', 'RESOLVED',    3, NULL, NOW() - INTERVAL 16 DAY + INTERVAL 1 DAY),
+  (116, 104, 'RESOLVED',    'CLOSED',      7, NULL, NOW() - INTERVAL 16 DAY + INTERVAL 1 DAY + INTERVAL 4 HOUR),
+  (117, 105, NULL,          'OPEN',        8, NULL, NOW() - INTERVAL 13 DAY),
+  (118, 105, 'OPEN',        'IN_PROGRESS', 4, NULL, NOW() - INTERVAL 13 DAY + INTERVAL 1 HOUR),
+  (119, 105, 'IN_PROGRESS', 'RESOLVED',    4, NULL, NOW() - INTERVAL 13 DAY + INTERVAL 1 DAY),
+  (120, 105, 'RESOLVED',    'CLOSED',      8, NULL, NOW() - INTERVAL 13 DAY + INTERVAL 1 DAY + INTERVAL 4 HOUR),
+  (121, 106, NULL,          'OPEN',        5, NULL, NOW() - INTERVAL 10 DAY),
+  (122, 106, 'OPEN',        'IN_PROGRESS', 2, NULL, NOW() - INTERVAL 10 DAY + INTERVAL 1 HOUR),
+  (123, 106, 'IN_PROGRESS', 'RESOLVED',    2, NULL, NOW() - INTERVAL 10 DAY + INTERVAL 1 DAY),
+  (124, 106, 'RESOLVED',    'CLOSED',      5, NULL, NOW() - INTERVAL 10 DAY + INTERVAL 1 DAY + INTERVAL 4 HOUR),
+  (125, 107, NULL,          'OPEN',        6, NULL, NOW() - INTERVAL 6 DAY),
+  (126, 107, 'OPEN',        'IN_PROGRESS', 3, NULL, NOW() - INTERVAL 6 DAY + INTERVAL 1 HOUR),
+  (127, 107, 'IN_PROGRESS', 'RESOLVED',    3, NULL, NOW() - INTERVAL 6 DAY + INTERVAL 1 DAY),
+  (128, 108, NULL,          'OPEN',        7, NULL, NOW() - INTERVAL 4 DAY),
+  (129, 108, 'OPEN',        'IN_PROGRESS', 2, NULL, NOW() - INTERVAL 4 DAY + INTERVAL 1 HOUR),
+  (130, 108, 'IN_PROGRESS', 'RESOLVED',    2, NULL, NOW() - INTERVAL 4 DAY + INTERVAL 1 DAY),
+  (131, 109, NULL,          'OPEN',        8, NULL, NOW() - INTERVAL 5 DAY),
+  (132, 109, 'OPEN',        'CANCELLED',   8, NULL, NOW() - INTERVAL 5 DAY + INTERVAL 2 HOUR)
+ON DUPLICATE KEY UPDATE id = id;
+
+-- ---------------------------------------------------------------------------
+-- The priority decisions of the demo history: one by the rules for each ticket,
+-- a minute after it was reported. Ticket 104 has a second one, half an hour
+-- later, by an admin who raised its priority.
+-- ---------------------------------------------------------------------------
+INSERT INTO ai_decisions (id, ticket_id, priority, score, reason, danger_now, sole_access_lost, source, model, created_at) VALUES
+  (101, 101, 'MEDIUM', 55, 'Seeded history: rule score', FALSE, FALSE, 'RULES', NULL, NOW() - INTERVAL 27 DAY + INTERVAL 1 MINUTE),
+  (102, 102, 'LOW',    30, 'Seeded history: rule score', FALSE, FALSE, 'RULES', NULL, NOW() - INTERVAL 24 DAY + INTERVAL 1 MINUTE),
+  (103, 103, 'MEDIUM', 50, 'Seeded history: rule score', FALSE, FALSE, 'RULES', NULL, NOW() - INTERVAL 20 DAY + INTERVAL 1 MINUTE),
+  (104, 104, 'MEDIUM', 55, 'Seeded history: rule score', FALSE, FALSE, 'RULES', NULL, NOW() - INTERVAL 16 DAY + INTERVAL 1 MINUTE),
+  (105, 105, 'LOW',    25, 'Seeded history: rule score', FALSE, FALSE, 'RULES', NULL, NOW() - INTERVAL 13 DAY + INTERVAL 1 MINUTE),
+  (106, 106, 'LOW',    30, 'Seeded history: rule score', FALSE, FALSE, 'RULES', NULL, NOW() - INTERVAL 10 DAY + INTERVAL 1 MINUTE),
+  (107, 107, 'MEDIUM', 55, 'Seeded history: rule score', FALSE, FALSE, 'RULES', NULL, NOW() - INTERVAL 6 DAY + INTERVAL 1 MINUTE),
+  (108, 108, 'HIGH',   70, 'Seeded history: rule score', FALSE, FALSE, 'RULES', NULL, NOW() - INTERVAL 4 DAY + INTERVAL 1 MINUTE),
+  (109, 109, 'LOW',    30, 'Seeded history: rule score', FALSE, FALSE, 'RULES', NULL, NOW() - INTERVAL 5 DAY + INTERVAL 1 MINUTE),
+  (110, 104, 'HIGH',   75, 'Seeded history: admin raised the priority', FALSE, FALSE, 'ADMIN', NULL, NOW() - INTERVAL 16 DAY + INTERVAL 30 MINUTE)
+ON DUPLICATE KEY UPDATE id = id;
