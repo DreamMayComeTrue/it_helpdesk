@@ -19,8 +19,9 @@
                     : (${source == 'AI'} ? 'text-bg-primary' : 'text-bg-secondary')"
       th:text="${source == 'ADMIN'} ? 'Admin' : (${source == 'AI'} ? 'AI' : 'Rules')">Rules</span>
 
-<!-- Shown only when the ticket is urgent. "Unverified": the reporter ticked "in danger" and the text does not confirm it. -->
-<span th:fragment="urgency(level, unverified)" class="badge"
+<!-- Shown only when the ticket is urgent. "Unverified": the reporter ticked "in danger" and the text does not confirm it.
+     text-wrap: "Life safety (unverified)" may break into two lines where a table column is narrow. -->
+<span th:fragment="urgency(level, unverified)" class="badge text-wrap"
       th:if="${level != null and level != 'NONE'}"
       th:classappend="${level == 'LIFE_SAFETY'} ? 'text-bg-danger' : 'text-bg-warning'"
       th:text="${level == 'LIFE_SAFETY'} ? (${unverified} ? 'Life safety (unverified)' : 'Life safety') : 'Access critical'">Urgency</span>

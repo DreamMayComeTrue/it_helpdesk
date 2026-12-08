@@ -238,6 +238,47 @@ class QueueRankerTest {
         assertThat(startable.effectiveScore()).isEqualTo(row.effectiveScore());
     }
 
+    // ---- the score a page shows ----
+
+    @Test
+    void theShownScoreStopsAtOneHundredButTheOrderStillUsesTheFullEffectiveScore() {
+        // 95 + 12 = 107 and 98 + 5 = 103: both are shown as 100, and the first still ranks higher.
+        List<QueueRow> ranked = ranker.rank(List.of(row(1, "CRITICAL", 98, "NONE", 300),
+                row(2, "CRITICAL", 95, "NONE", 720), row(3, "HIGH", 70, "NONE", 180)), NOON);
+
+        assertThat(ids(ranked)).containsExactly(2L, 1L, 3L);
+        assertThat(ranked).extracting(QueueRow::effectiveScore).containsExactly(107, 103, 73);
+        assertThat(ranked).extracting(QueueRow::shownScore).containsExactly(100, 100, 73);
+        assertThat(ranked).extracting(QueueRow::agingPoints).containsExactly(12, 5, 3);
+    }
+
+    @Test
+    void theStoredScoreLeavesTheAgingOutIsZeroWhileBeingAssessedAndStopsAtOneHundredToo() {
+        List<QueueRow> rows = ranker.rank(List.of(row(1, "CRITICAL", 90, "NONE", 1020),
+                row(2, "PENDING", null, "NONE", 600), row(3, "CRITICAL", 140, "NONE", 0)), NOON);
+        QueueRow aged = rows.stream().filter(row -> row.id() == 1).findFirst().orElseThrow();
+        QueueRow pending = rows.stream().filter(row -> row.id() == 2).findFirst().orElseThrow();
+        QueueRow overTheTop = rows.stream().filter(row -> row.id() == 3).findFirst().orElseThrow();
+
+        // The numbers of the queue page: 90 stored and 17 hours of waiting.
+        assertThat(aged.effectiveScore()).isEqualTo(107);
+        assertThat(aged.storedScore()).isEqualTo(90);
+        assertThat(aged.shownScore()).isEqualTo(100);
+        assertThat(pending.effectiveScore()).isEqualTo(10);
+        assertThat(pending.storedScore()).isZero();
+        assertThat(pending.shownScore()).isEqualTo(10);
+        assertThat(overTheTop.storedScore()).isEqualTo(QueueRow.MAX_SHOWN_SCORE);
+        assertThat(overTheTop.shownScore()).isEqualTo(100);
+    }
+
+    @Test
+    void switchingTheStartButtonOnKeepsBothShownScores() {
+        QueueRow row = ranker.rank(List.of(row(1, "CRITICAL", 95, "NONE", 720)), NOON).get(0).withCanStart(true);
+
+        assertThat(row.shownScore()).isEqualTo(100);
+        assertThat(row.storedScore()).isEqualTo(95);
+    }
+
     @Test
     void theInputListIsNotChanged() {
         List<QueueRowData> rows = new java.util.ArrayList<>(List.of(row(1, "LOW", 10, "NONE", 5),

@@ -306,6 +306,132 @@ class QueueControllerTest {
                 .doesNotContain("/tickets/5/status");
     }
 
+    // ---- the score a row shows ----
+
+    @Test
+    void aWaitingScoreIsNeverShownAboveOneHundredAndItsAgingNoteStays() throws Exception {
+        QueueRow overTheTop = row(ticket(7, "Someone is stuck in the escalator", "OPEN", "CRITICAL", 95, "RULES",
+                "LIFE_SAFETY", true, null, "Rules: category weight 65"), 112, 17, WaitingColour.RED, "2 d 3 h",
+                false, true);
+        QueueRow exactlyFull = row(ticket(8, "Smoke in the server room", "OPEN", "CRITICAL", 100, "RULES",
+                "LIFE_SAFETY", true, null, "Rules: category weight 80"), 100, 0, WaitingColour.GREEN, "2 min", false,
+                true);
+        theQueueIs(TECH, List.of(overTheTop, exactlyFull, wifi()), List.of(), true);
+
+        String html = section(page(TECH), "queue-waiting");
+
+        assertThat(count(html, "<span>100</span>")).isEqualTo(2);
+        assertThat(html).doesNotContain("<span>112</span>").contains(">+17 aging</small>")
+                // a score below the limit is shown as it is
+                .contains("<span>73</span>").contains(">+3 aging</small>");
+    }
+
+    @Test
+    void aTicketInProgressShowsItsStoredScoreWithoutAgingAndNeverAboveOneHundred() throws Exception {
+        // The numbers of the finding: 90 stored and 17 aging points used to be shown as "107 +17 aging".
+        QueueRow aged = row(ticket(5, "Cannot connect to the internet", "IN_PROGRESS", "CRITICAL", 90, "AI", "NONE",
+                false, "Farid", "Several reports from the same lab."), 107, 17, WaitingColour.RED, "2 d 3 h", false,
+                false);
+        QueueRow overTheTop = row(ticket(6, "Lift is stuck between floors", "IN_PROGRESS", "CRITICAL", 140, "ADMIN",
+                "NONE", false, "Farid", "Set by an admin."), 160, 20, WaitingColour.RED, "3 d", false, false);
+        QueueRow stillAssessed = row(ticket(9, "Keyboard is missing keys", "IN_PROGRESS", "PENDING", null, null,
+                "NONE", null, "Farid", null), 12, 12, WaitingColour.AMBER, "12 h", false, false);
+        theQueueIs(TECH, List.of(), List.of(aged, overTheTop, stillAssessed), false);
+
+        String html = section(page(TECH), "queue-in-progress");
+
+        assertThat(html).contains("<span>90</span>").contains("<span>100</span>").contains("<span>0</span>")
+                .doesNotContain("<span>107</span>").doesNotContain("<span>160</span>")
+                .doesNotContain("<span>140</span>").doesNotContain("<span>12</span>")
+                .doesNotContain("aging");
+    }
+
+    @Test
+    void noScoreAboveOneHundredIsShownInEitherPart() throws Exception {
+        QueueRow waits = row(ticket(7, "Someone is stuck in the escalator", "OPEN", "CRITICAL", 100, "RULES",
+                "LIFE_SAFETY", true, null, "Rules: category weight 65"), 120, 20, WaitingColour.RED, "3 d", false,
+                true);
+        QueueRow started = row(ticket(5, "Cannot connect to the internet", "IN_PROGRESS", "HIGH", 100, "AI", "NONE",
+                false, "Farid", "Several reports from the same lab."), 120, 20, WaitingColour.RED, "3 d", false,
+                false);
+        theQueueIs(ADMIN, List.of(waits), List.of(started), false);
+
+        String html = page(ADMIN);
+
+        assertThat(count(html, "<span>100</span>")).isEqualTo(2);
+        assertThat(html).doesNotContain("<span>120</span>");
+        // The aging note belongs to the waiting list only.
+        assertThat(count(html, ">+20 aging</small>")).isEqualTo(1);
+        assertThat(section(html, "queue-in-progress")).doesNotContain("aging");
+    }
+
+    // ---- a page that fits a 1366-pixel window ----
+
+    @Test
+    void bothTablesAreCompactAndKeepEveryColumn() throws Exception {
+        theQueueIs(ADMIN, List.of(escalator(), wifi()), List.of(inProgress()), true);
+
+        String html = page(ADMIN);
+        String waiting = section(html, "queue-waiting");
+        String started = section(html, "queue-in-progress");
+
+        // Narrow padding and small text, by Bootstrap classes only.
+        assertThat(waiting).contains("<table class=\"table table-sm table-hover align-middle small\" id=\"waiting-tickets\">");
+        assertThat(started)
+                .contains("<table class=\"table table-sm table-hover align-middle small\" id=\"in-progress-tickets\">");
+        for (String column : List.of("Rank", "Waiting", "Ticket", "Location", "Category", "Priority", "Score", "Source",
+                "Urgency", "Reason", "Assigned to", "Actions")) {
+            assertThat(waiting).as(column).contains("<th scope=\"col\">" + column + "</th>");
+        }
+        for (String column : List.of("Ticket", "Location", "Category", "Priority", "Score", "Source", "Urgency",
+                "Reason", "Assigned to", "Actions")) {
+            assertThat(started).as(column).contains("<th scope=\"col\">" + column + "</th>");
+        }
+        // The actions are still in the row: start for whoever may, override and assign for an admin.
+        assertThat(waiting).contains(">Start</button>").contains(">Override</a>").contains(">Assign</a>");
+    }
+
+    @Test
+    void aLongReasonIsOneCutLineWithItsFullTextInTheTooltip() throws Exception {
+        String reason = "Rules: category weight 65, danger words in the text, location weight 20, several reports "
+                + "from the same location in the last hour, the reporter says somebody is in danger now";
+        QueueRow waits = row(ticket(7, "Someone is stuck in the escalator", "OPEN", "CRITICAL", 90, "RULES",
+                "LIFE_SAFETY", true, null, reason), 90, 0, WaitingColour.GREEN, "3 min", false, true);
+        QueueRow started = row(ticket(5, "Cannot connect to the internet", "IN_PROGRESS", "HIGH", 70, "AI", "NONE",
+                false, "Farid", reason), 70, 0, WaitingColour.GREEN, "3 min", false, false);
+        theQueueIs(TECH, List.of(waits), List.of(started), false);
+
+        String html = page(TECH);
+
+        // In both tables: one line, cut with an ellipsis, never wider than a tenth of the window.
+        String box = "<span class=\"d-inline-block text-truncate align-bottom\" style=\"max-width: min(14rem, 10vw)\"";
+        String text = "title=\"" + reason + "\">" + reason + "</span>";
+        assertThat(count(html, box)).isEqualTo(2);
+        assertThat(count(html, text)).isEqualTo(2);
+        assertThat(html).doesNotContain("max-width: 14rem");
+    }
+
+    @Test
+    void theUrgencyBadgeMayBreakIntoTwoLinesInANarrowColumn() throws Exception {
+        QueueRow unverified = row(ticket(7, "Someone is stuck in the escalator", "OPEN", "CRITICAL", 90, "RULES",
+                "LIFE_SAFETY", false, null, "Rules: category weight 65"), 90, 0, WaitingColour.GREEN, "3 min", true,
+                true);
+        theQueueIs(TECH, List.of(unverified), List.of(), false);
+
+        assertThat(page(TECH)).contains("<span class=\"badge text-wrap text-bg-danger\">Life safety (unverified)</span>");
+    }
+
+    @Test
+    void thePageHasNoScriptNoInlineHandlerAndNoStyleBlock() throws Exception {
+        theQueueIs(ADMIN, List.of(escalator(), wifi(), pending()), List.of(inProgress()), true);
+
+        String main = page(ADMIN);
+        main = main.substring(main.indexOf("<h1"), main.lastIndexOf("</main>"));
+
+        assertThat(main).doesNotContain("<script").doesNotContain("<style").doesNotContain("onclick=")
+                .doesNotContain("onmouseover=").doesNotContain("onload=").doesNotContain("javascript:");
+    }
+
     // ---- in progress ----
 
     @Test
@@ -315,7 +441,9 @@ class QueueControllerTest {
         String html = section(page(TECH), "queue-in-progress");
 
         assertThat(html).contains("<a href=\"/tickets/5\">").contains("Cannot connect to the internet")
-                .contains(">High</span>").contains("<span>71</span>").contains(">+1 aging</small>")
+                // the stored score alone: aging is a bonus for waiting and is not added once work has started
+                .contains(">High</span>").contains("<span>70</span>").doesNotContain("<span>71</span>")
+                .doesNotContain("aging")
                 .contains(">AI</span>").contains("Several reports from the same lab.").contains("Farid");
         assertThat(html).doesNotContain("Amber ·").doesNotContain("Rank").doesNotContain("Waiting</th>")
                 .doesNotContain("<form").doesNotContain("Actions");

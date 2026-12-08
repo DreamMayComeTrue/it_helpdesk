@@ -26,8 +26,11 @@
       </div>
     </div>
 
+    <!-- Twelve columns have to fit beside the sidebar at a window width of 1366 pixels: small text,
+         narrow cell padding, and a reason of one cut line whose full text is in its tooltip. The
+         reason gets a tenth of the window width, and no more than it had on a wide screen. -->
     <div class="table-responsive" th:unless="${#lists.isEmpty(queue.waiting)}">
-      <table class="table table-hover align-middle" id="waiting-tickets">
+      <table class="table table-sm table-hover align-middle small" id="waiting-tickets">
         <thead>
         <tr>
           <th scope="col">Rank</th>
@@ -62,7 +65,8 @@
             <span th:replace="~{ticket/fragments :: priorityBadge(${t.priority})}"></span>
           </td>
           <td>
-            <span th:text="${row.effectiveScore}">73</span>
+            <!-- The score that ranks the row, aging included; never shown above 100. -->
+            <span th:text="${row.shownScore()}">73</span>
             <small class="text-body-secondary text-nowrap" th:if="${row.agingPoints > 0}"
                    th:text="'+' + ${row.agingPoints} + ' aging'">+3 aging</small>
           </td>
@@ -74,7 +78,7 @@
           </td>
           <td>
             <!-- Text from the model or from an admin: always escaped, also inside the tooltip. -->
-            <span class="d-inline-block text-truncate align-bottom" style="max-width: 14rem"
+            <span class="d-inline-block text-truncate align-bottom" style="max-width: min(14rem, 10vw)"
                   th:if="${t.reason != null}" th:title="${t.reason}" th:text="${t.reason}">Reason</span>
           </td>
           <td th:text="${t.assigneeName != null} ? ${t.assigneeName} : 'Not assigned'">Not assigned</td>
@@ -112,7 +116,7 @@
     </div>
 
     <div class="table-responsive" th:unless="${#lists.isEmpty(queue.inProgress)}">
-      <table class="table table-hover align-middle" id="in-progress-tickets">
+      <table class="table table-sm table-hover align-middle small" id="in-progress-tickets">
         <thead>
         <tr>
           <th scope="col">Ticket</th>
@@ -141,9 +145,8 @@
             <span th:replace="~{ticket/fragments :: priorityBadge(${t.priority})}"></span>
           </td>
           <td>
-            <span th:text="${row.effectiveScore}">73</span>
-            <small class="text-body-secondary text-nowrap" th:if="${row.agingPoints > 0}"
-                   th:text="'+' + ${row.agingPoints} + ' aging'">+3 aging</small>
+            <!-- The stored score alone: the bonus for waiting ends when work starts. -->
+            <span th:text="${row.storedScore()}">70</span>
           </td>
           <td>
             <span th:replace="~{triage/fragments :: sourceBadge(${t.prioritySource})}"></span>
@@ -152,7 +155,7 @@
             <span th:replace="~{triage/fragments :: urgency(${t.urgencyLevel}, ${row.unverified})}"></span>
           </td>
           <td>
-            <span class="d-inline-block text-truncate align-bottom" style="max-width: 14rem"
+            <span class="d-inline-block text-truncate align-bottom" style="max-width: min(14rem, 10vw)"
                   th:if="${t.reason != null}" th:title="${t.reason}" th:text="${t.reason}">Reason</span>
           </td>
           <td th:text="${t.assigneeName != null} ? ${t.assigneeName} : 'Not assigned'">Farid</td>
