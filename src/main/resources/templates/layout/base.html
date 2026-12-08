@@ -26,7 +26,7 @@
   <div class="d-flex align-items-center gap-3" th:if="${me != null}">
     <!-- Notification bell: Module 5 adds the unread count and polling here. -->
     <a class="text-white text-decoration-none" th:href="@{/notifications}" aria-label="Notifications">
-      Notifications <span id="notification-count" class="badge text-bg-danger d-none">0</span>
+      Notifications <span id="notification-count" class="badge text-bg-danger" th:classappend="${layoutBadge == null or layoutBadge.unread == 0} ? 'd-none'" th:text="${layoutBadge == null} ? '0' : ${layoutBadge.unreadLabel()}">0</span>
     </a>
     <a class="text-white text-decoration-none" th:href="@{/profile}">
       <span th:text="${me.name}">Name</span>
@@ -40,7 +40,10 @@
 </header>
 
 <!-- Urgent banner slot: Module 5 shows unacknowledged life-safety alerts to staff here. -->
-<div id="urgent-banner"></div>
+<div id="urgent-banner"><div class="alert alert-danger rounded-0 mb-0" role="alert" th:if="${me != null and me.role.name() != 'USER' and layoutBadge != null and layoutBadge.openAlerts > 0}">
+  <span th:text="${layoutBadge.openAlerts == 1} ? '1 urgent alert is waiting for acknowledgement.' : ${layoutBadge.openAlerts} + ' urgent alerts are waiting for acknowledgement.'">Urgent alerts are waiting for acknowledgement.</span>
+  <a class="alert-link" th:href="@{/alerts}">Open alerts</a>
+</div></div>
 
 <div class="container-fluid">
   <div class="row">
@@ -59,6 +62,7 @@
         <!-- TECHNICIAN -->
         <th:block th:if="${me.role.name() == 'TECHNICIAN'}">
           <li class="nav-item"><a class="nav-link" th:href="@{/triage/queue}">Ticket Queue</a></li>
+          <li class="nav-item"><a class="nav-link" th:href="@{/alerts}">Alerts</a></li>
           <li class="nav-item"><a class="nav-link" th:href="@{/incidents}">Incidents</a></li>
           <li class="nav-item"><a class="nav-link" th:href="@{/ai-actions}">AI Actions</a></li>
           <li class="nav-item"><a class="nav-link" th:href="@{/duty}">Duty Status</a></li>
@@ -72,6 +76,7 @@
           <li class="nav-item"><a class="nav-link" th:href="@{/reports}">Dashboard</a></li>
           <li class="nav-item"><a class="nav-link" th:href="@{/triage/queue}">Ticket Queue</a></li>
           <li class="nav-item"><a class="nav-link" th:href="@{/admin/workload}">Workload</a></li>
+          <li class="nav-item"><a class="nav-link" th:href="@{/alerts}">Alerts</a></li>
           <li class="nav-item"><a class="nav-link" th:href="@{/incidents}">Incidents</a></li>
           <li class="nav-item"><a class="nav-link" th:href="@{/ai-actions}">AI Actions</a></li>
           <li class="nav-item"><a class="nav-link" th:href="@{/admin/users}">Users</a></li>
