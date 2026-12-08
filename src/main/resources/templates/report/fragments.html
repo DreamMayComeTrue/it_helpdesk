@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+  A chart with its numbers. The table is the content: it is always rendered and is read
+  without JavaScript. The canvas is hidden until report-charts.js has drawn it from the
+  data attributes of the table rows, so the page holds no script of its own and no JSON.
+  Labels are text somebody may have typed (a category name): th:text and th:data-label,
+  which Thymeleaf escapes. The page sets "charts" to false where there is nothing to draw:
+  once for the count charts, and again around the trend, which has its own answer.
+
+    <div th:replace="~{report/fragments :: chart('status', 'bar', 'Tickets by status', ${rows})}"></div>
+
+  type: bar, hbar, doughnut or line. rows: CountRow (label, count, colour).
+-->
+<th:block th:fragment="chart(id, type, title, rows)">
+  <div class="fixdesk-chart d-none mb-2" th:if="${charts}"><canvas th:id="'chart-' + ${id}" th:data-chart="${type}" th:data-source="'table-' + ${id}" role="img" th:aria-label="${title}">Chart: see the table.</canvas></div>
+  <table th:id="'table-' + ${id}" class="table table-sm">
+    <caption class="visually-hidden" th:text="${title}">Tickets</caption>
+    <thead><tr><th scope="col">Item</th><th scope="col" data-series="value">Tickets</th></tr></thead>
+    <tbody><tr th:each="r : ${rows}" th:data-label="${r.label}" th:data-value="${r.count}" th:data-colour="${r.colour}">
+      <td th:text="${r.label}">Item</td><td th:text="${r.count}">0</td></tr></tbody>
+  </table>
+</th:block>
+
+<!--
+  The trend: one row per day of the range (TrendPoint). The numbers are folded away
+  under the chart, because a range can be a year long. withCreated is false on the
+  technician's page, which shows resolutions only.
+-->
+<th:block th:fragment="trend(id, title, points, withCreated)">
+  <div class="fixdesk-chart d-none mb-2" th:if="${charts}"><canvas th:id="'chart-' + ${id}" data-chart="line" th:data-source="'table-' + ${id}" role="img" th:aria-label="${title}">Chart: see the table.</canvas></div>
+  <details>
+    <summary>Show the numbers</summary>
+    <table th:id="'table-' + ${id}" class="table table-sm mt-2">
+      <caption class="visually-hidden" th:text="${title}">Trend</caption>
+      <thead><tr><th scope="col">Day</th><th scope="col" data-series="created" th:if="${withCreated}">Created</th><th scope="col" data-series="resolved">Resolved</th></tr></thead>
+      <tbody><tr th:each="p : ${points}" th:data-label="${p.day}" th:data-created="${withCreated} ? ${p.created}" th:data-resolved="${p.resolved}">
+        <td th:text="${p.day}">2026-12-08</td><td th:if="${withCreated}" th:text="${p.created}">0</td><td th:text="${p.resolved}">0</td></tr></tbody>
+    </table>
+  </details>
+</th:block>
+
+</body>
+</html>

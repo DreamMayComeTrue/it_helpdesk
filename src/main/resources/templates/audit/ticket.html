@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/base :: layout(~{::title}, ~{::main})}">
+<head>
+  <title th:text="'Audit history of ticket #' + ${view.ticket.id} + ' · FixDesk'">Audit history · FixDesk</title>
+</head>
+<body>
+<main th:with="t=${view.ticket}">
+  <p class="mb-2"><a th:href="@{/audit}">Back to the audit log</a></p>
+
+  <h1 class="h3 mb-3">Audit history of a ticket</h1>
+
+  <!-- The title is text a person typed: th:text. -->
+  <section class="card mb-3" id="audit-ticket-header">
+    <div class="card-body">
+      <p class="h5 mb-2">
+        <span class="text-body-secondary" th:text="'#' + ${t.id}">#7</span>
+        <span th:text="${t.title}">Title</span>
+      </p>
+      <p class="mb-2">
+        Status <span class="badge text-bg-secondary" id="audit-ticket-status" th:text="${t.status}">OPEN</span>
+        Priority <span class="badge text-bg-secondary" id="audit-ticket-priority" th:text="${t.priority}">HIGH</span>
+        <span class="text-body-secondary"
+              th:text="'Reported ' + ${#temporals.format(t.createdAt, 'yyyy-MM-dd HH:mm:ss')}">Reported 2026-12-01 09:00:00</span>
+      </p>
+      <p class="mb-0">
+        The status changes are not repeated here.
+        <a id="audit-ticket-timeline-link" th:href="@{/tickets/{id}(id=${t.id})}">Status timeline on the ticket page</a>
+      </p>
+    </div>
+  </section>
+
+  <section class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Audit entries</h2>
+      <p class="text-body-secondary mb-0" id="audit-ticket-audit-empty" th:if="${#lists.isEmpty(view.audit)}">
+        No audit entries are recorded for this ticket.
+      </p>
+      <div class="table-responsive" th:unless="${#lists.isEmpty(view.audit)}">
+        <table class="table table-sm table-hover mb-0" id="audit-ticket-audit">
+          <thead>
+          <tr>
+            <th scope="col">Time</th>
+            <th scope="col">Actor</th>
+            <th scope="col">Action</th>
+            <th scope="col">Detail</th>
+            <th scope="col">IP</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr th:each="row : ${view.audit}">
+            <td class="text-nowrap" th:text="${#temporals.format(row.createdAt, 'yyyy-MM-dd HH:mm:ss')}">2026-12-01 09:00:00</td>
+            <td>
+              <span class="text-body-secondary" th:if="${row.actorId == null}">System</span>
+              <span th:if="${row.actorId != null}"
+                    th:text="${row.actorName != null} ? ${row.actorName} : 'User #' + ${row.actorId}">Name</span>
+              <span class="badge text-bg-secondary" th:if="${row.actorRole != null}" th:text="${row.actorRole}">ROLE</span>
+            </td>
+            <td th:text="${row.action}">TICKET_ASSESSED</td>
+            <td class="text-break" th:text="${row.detail}">Detail</td>
+            <td class="text-nowrap" th:text="${row.ipAddress}">127.0.0.1</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Priority decisions</h2>
+      <p class="text-body-secondary mb-0" id="audit-ticket-decisions-empty" th:if="${#lists.isEmpty(view.decisions)}">
+        This ticket has not been assessed yet.
+      </p>
+      <div class="table-responsive" th:unless="${#lists.isEmpty(view.decisions)}">
+        <table class="table table-sm table-hover mb-0" id="audit-ticket-decisions">
+          <thead>
+          <tr>
+            <th scope="col">Time</th>
+            <th scope="col">Priority</th>
+            <th scope="col">Score</th>
+            <th scope="col">Decided by</th>
+            <th scope="col">Model</th>
+            <th scope="col">Danger now</th>
+            <th scope="col">Only access lost</th>
+            <th scope="col">Reason</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr th:each="d : ${view.decisions}">
+            <td class="text-nowrap" th:text="${#temporals.format(d.createdAt, 'yyyy-MM-dd HH:mm:ss')}">2026-12-01 09:00:00</td>
+            <td th:text="${d.priority}">HIGH</td>
+            <td th:text="${d.score}">70</td>
+            <td th:text="${d.source}">RULES</td>
+            <td th:text="${d.model != null} ? ${d.model} : 'None'">None</td>
+            <td th:text="${d.dangerNow == null} ? 'Not known' : (${d.dangerNow} ? 'Yes' : 'No')">No</td>
+            <td th:text="${d.soleAccessLost == null} ? 'Not known' : (${d.soleAccessLost} ? 'Yes' : 'No')">No</td>
+            <!-- Text from the model or from an admin: always escaped. -->
+            <td class="text-break" th:text="${d.reason}">Reason</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">Escalations</h2>
+      <p class="text-body-secondary mb-0" id="audit-ticket-escalations-empty" th:if="${#lists.isEmpty(view.escalations)}">
+        No escalation was started for this ticket.
+      </p>
+      <div class="table-responsive" th:unless="${#lists.isEmpty(view.escalations)}">
+        <table class="table table-sm table-hover mb-0" id="audit-ticket-escalations">
+          <thead>
+          <tr>
+            <th scope="col">No.</th>
+            <th scope="col">Level</th>
+            <th scope="col">Step</th>
+            <th scope="col">Channel</th>
+            <th scope="col">Contacted</th>
+            <th scope="col">Sent</th>
+            <th scope="col">Acknowledged</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr th:each="e : ${view.escalations}">
+            <td th:text="${e.id}">1</td>
+            <td th:text="${e.level}">LIFE_SAFETY</td>
+            <td th:text="${e.step}">1</td>
+            <td th:text="${e.channel}">IN_APP</td>
+            <td th:text="${e.contactedName != null} ? ${e.contactedName} : 'Nobody in particular'">Name</td>
+            <td class="text-nowrap" th:text="${#temporals.format(e.sentAt, 'yyyy-MM-dd HH:mm:ss')}">2026-12-01 09:00:00</td>
+            <td>
+              <span class="text-body-secondary" th:if="${e.acknowledgedAt == null}">Not yet</span>
+              <span class="text-nowrap" th:if="${e.acknowledgedAt != null}"
+                    th:text="${#temporals.format(e.acknowledgedAt, 'yyyy-MM-dd HH:mm:ss')}">2026-12-01 09:02:00</span>
+              <span th:if="${e.acknowledgedAt != null and e.acknowledgedName != null}"
+                    th:text="'by ' + ${e.acknowledgedName}">by Name</span>
+            </td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="card mb-3">
+    <div class="card-body">
+      <h2 class="h5">AI actions</h2>
+      <p class="text-body-secondary mb-0" id="audit-ticket-ai-actions-empty" th:if="${#lists.isEmpty(view.aiActions)}">
+        No AI actions were proposed for this ticket.
+      </p>
+      <div class="table-responsive" th:unless="${#lists.isEmpty(view.aiActions)}">
+        <table class="table table-sm table-hover mb-0" id="audit-ticket-ai-actions">
+          <thead>
+          <tr>
+            <th scope="col">No.</th>
+            <th scope="col">Action</th>
+            <th scope="col">Status</th>
+            <th scope="col">Channel</th>
+            <th scope="col">Proposed</th>
+            <th scope="col">Expires</th>
+            <th scope="col">Decided</th>
+            <th scope="col">Carried out</th>
+            <th scope="col">Decided by</th>
+          </tr>
+          </thead>
+          <tbody>
+          <tr th:each="x : ${view.aiActions}">
+            <td th:text="${x.id}">1</td>
+            <td th:text="${x.actionType}">ASSIGN</td>
+            <td th:text="${x.status}">PENDING</td>
+            <td th:text="${x.channel != null} ? ${x.channel} : 'None'">WEB</td>
+            <td class="text-nowrap" th:text="${#temporals.format(x.proposedAt, 'yyyy-MM-dd HH:mm:ss')}">2026-12-01 09:00:00</td>
+            <td class="text-nowrap" th:text="${#temporals.format(x.expiresAt, 'yyyy-MM-dd HH:mm:ss')}">2026-12-01 09:10:00</td>
+            <td class="text-nowrap"
+                th:text="${x.decidedAt != null} ? ${#temporals.format(x.decidedAt, 'yyyy-MM-dd HH:mm:ss')} : 'Not yet'">Not yet</td>
+            <td class="text-nowrap"
+                th:text="${x.executedAt != null} ? ${#temporals.format(x.executedAt, 'yyyy-MM-dd HH:mm:ss')} : 'Not yet'">Not yet</td>
+            <td th:text="${x.approvedByName != null} ? ${x.approvedByName} : 'Nobody yet'">Nobody yet</td>
+          </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <p class="mb-0"><a th:href="@{/audit}">Back to the audit log</a></p>
+</main>
+</body>
+</html>

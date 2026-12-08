@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/base :: layout(~{::title}, ~{::main})}">
+<head>
+  <title>Dashboard · FixDesk</title>
+</head>
+<body>
+<main>
+  <!--
+    The count charts have nothing to draw when no ticket was reported in the range; the trend
+    decides for itself below. The tables are always shown.
+  -->
+  <div th:with="charts=${dashboard.countCharts()}">
+    <h1 class="h3 mb-3">Dashboard</h1>
+
+    <!-- A plain GET: choosing dates changes nothing. -->
+    <form id="report-filter" method="get" th:action="@{/reports}" class="row g-2 align-items-end mb-3">
+      <div class="col-auto">
+        <label for="from" class="form-label mb-1">From</label>
+        <input type="date" id="from" name="from" class="form-control" min="2020-01-01" th:value="${dashboard.range.from}">
+      </div>
+      <div class="col-auto">
+        <label for="to" class="form-label mb-1">To</label>
+        <input type="date" id="to" name="to" class="form-control" min="2020-01-01" th:value="${dashboard.range.to}">
+      </div>
+      <div class="col-auto">
+        <button type="submit" class="btn btn-primary">Show</button>
+      </div>
+    </form>
+
+    <!-- Fixed sentences only: what was typed is never repeated here. -->
+    <div id="report-range-errors" class="alert alert-warning" role="alert"
+         th:if="${rangeErrors != null and !#lists.isEmpty(rangeErrors)}">
+      <ul class="mb-1">
+        <li th:each="message : ${rangeErrors}" th:text="${message}">The start date is not a valid date.</li>
+      </ul>
+      <p class="mb-0">The last 30 days are shown instead.</p>
+    </div>
+
+    <p class="text-body-secondary">
+      Counts are of tickets reported in the range. 'Resolved' in the trend counts resolutions made in the
+      range; a reopened ticket resolved again counts twice.
+    </p>
+
+    <div id="report-totals" class="row g-3 mb-3">
+      <div class="col-md-4">
+        <div class="card h-100">
+          <div class="card-body" id="report-total">
+            <div class="text-body-secondary small">Tickets reported</div>
+            <div class="fs-3 fw-semibold" th:text="${dashboard.total}">0</div>
+            <div class="small text-body-secondary">
+              <span th:text="${dashboard.range.from}">2026-11-09</span> to
+              <span th:text="${dashboard.range.to}">2026-12-08</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card h-100">
+          <div class="card-body" id="report-rating">
+            <div class="text-body-secondary small">Average rating</div>
+            <div class="fs-3 fw-semibold" th:text="${dashboard.rating.averageLabel()}">No ratings yet</div>
+            <div class="small text-body-secondary" th:if="${dashboard.rating.count > 0}"
+                 th:text="${dashboard.rating.count == 1} ? 'from 1 rating, out of 5' : 'from ' + ${dashboard.rating.count} + ' ratings, out of 5'">from 5 ratings</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card h-100">
+          <!-- No number on purpose: nothing in the database marks a ticket as a false alarm. -->
+          <div class="card-body" id="report-false-alarms">
+            <div class="fw-semibold">False alarms: not recorded yet</div>
+            <div class="small text-body-secondary">
+              FixDesk does not store whether a report turned out to be a false alarm, so no figure is shown.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Only when there is no resolution in the range either. -->
+    <p id="report-empty" class="alert alert-info" th:if="${dashboard.nothingToShow()}">
+      No tickets were reported between <span th:text="${dashboard.range.from}">2026-11-09</span>
+      and <span th:text="${dashboard.range.to}">2026-12-08</span>.
+    </p>
+
+    <div class="row g-3 mb-3">
+      <div class="col-lg-6">
+        <section class="card h-100" id="report-status">
+          <div class="card-body">
+            <h2 class="h5">By status</h2>
+            <div th:replace="~{report/fragments :: chart('status', 'bar', 'Tickets by status', ${dashboard.byStatus})}"></div>
+          </div>
+        </section>
+      </div>
+      <div class="col-lg-6">
+        <section class="card h-100" id="report-priority">
+          <div class="card-body">
+            <h2 class="h5">By priority</h2>
+            <div th:replace="~{report/fragments :: chart('priority', 'bar', 'Tickets by priority', ${dashboard.byPriority})}"></div>
+          </div>
+        </section>
+      </div>
+      <div class="col-lg-6">
+        <section class="card h-100" id="report-category">
+          <div class="card-body">
+            <h2 class="h5">By category</h2>
+            <div th:replace="~{report/fragments :: chart('category', 'hbar', 'Tickets by category', ${dashboard.byCategory})}"></div>
+          </div>
+        </section>
+      </div>
+      <div class="col-lg-6">
+        <section class="card h-100" id="report-source">
+          <div class="card-body">
+            <h2 class="h5">Who set the priority</h2>
+            <p class="small text-body-secondary mb-2">
+              AI, the scoring rules, or an admin who changed it. The model is not connected yet.
+            </p>
+            <div class="mx-auto" style="max-width: 22rem">
+              <div th:replace="~{report/fragments :: chart('source', 'doughnut', 'Tickets by who set the priority', ${dashboard.bySource})}"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+      <div class="col-12">
+        <section class="card" id="report-trend">
+          <!-- A resolution in the range may be of a ticket reported before it. -->
+          <div class="card-body" th:with="charts=${dashboard.trendChart()}">
+            <h2 class="h5">Created and resolved per day</h2>
+            <div th:replace="~{report/fragments :: trend('trend', 'Tickets created and resolved per day', ${dashboard.trend}, true)}"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <section class="card mb-3" id="report-staff">
+      <div class="card-body">
+        <h2 class="h5">Staff</h2>
+        <p class="small text-body-secondary mb-2">
+          Tickets reported in the range and assigned to each person. An admin is listed only when they hold one.
+        </p>
+        <div class="table-responsive">
+          <table id="table-staff" class="table table-sm table-hover align-middle mb-0">
+            <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Assigned</th>
+              <th scope="col">Open now</th>
+              <th scope="col">Resolved</th>
+              <th scope="col">Average rating</th>
+              <th scope="col">Ratings</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="person : ${dashboard.staff}">
+              <td>
+                <span th:text="${person.name}">Name</span>
+                <span class="badge text-bg-dark" th:if="${person.admin()}">Admin</span>
+                <span class="badge text-bg-secondary" th:unless="${person.active}">Inactive</span>
+              </td>
+              <td th:text="${person.assigned}">0</td>
+              <td th:text="${person.openNow}">0</td>
+              <td th:text="${person.resolved}">0</td>
+              <td th:text="${person.averageLabel()}">No ratings yet</td>
+              <td th:text="${person.ratings}">0</td>
+            </tr>
+            <tr id="report-staff-empty" th:if="${#lists.isEmpty(dashboard.staff)}">
+              <td colspan="6" class="text-body-secondary">There are no technicians yet.</td>
+            </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="card mb-3" id="report-export">
+      <div class="card-body">
+        <h2 class="h5">Export</h2>
+        <p class="small text-body-secondary mb-2">
+          Downloads the figures of the range shown above. Every download is written to the audit log.
+          The ticket list holds at most 5,000 tickets and does not name the people who reported them.
+        </p>
+        <!-- A POST with the token: the download writes an audit row. The dates are the validated ones. -->
+        <form id="report-export-form" method="post" th:action="@{/reports/export}" class="row g-2 align-items-end">
+          <input th:replace="~{layout/fragments :: csrf}">
+          <input type="hidden" name="from" th:value="${dashboard.range.from}">
+          <input type="hidden" name="to" th:value="${dashboard.range.to}">
+          <div class="col-auto">
+            <label for="export-type" class="form-label mb-1">What to download</label>
+            <select id="export-type" name="type" class="form-select">
+              <option value="summary">Summary</option>
+              <option value="tickets">Ticket list</option>
+            </select>
+          </div>
+          <div class="col-auto">
+            <button type="submit" class="btn btn-primary">Download CSV</button>
+            <button type="button" class="btn btn-outline-secondary" disabled>PDF (available soon)</button>
+          </div>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <!-- Local files only. The first is Chart.js; the second draws each chart from its table. -->
+  <script th:src="@{/vendor/chartjs/chart.umd.min.js}"></script>
+  <script th:src="@{/js/report-charts.js}"></script>
+</main>
+</body>
+</html>

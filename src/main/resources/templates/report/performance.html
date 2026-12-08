@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/base :: layout(~{::title}, ~{::main})}">
+<head>
+  <title>My performance · FixDesk</title>
+</head>
+<body>
+<main>
+  <!-- Only the figures of the person logged in: no staff table, no export, nobody else's name. -->
+  <!-- The view object decides which chart has something to draw; the trend decides for itself below. -->
+  <div th:with="charts=${performance.statusChart()}">
+    <h1 class="h3 mb-3">My performance</h1>
+
+    <!-- A plain GET: choosing dates changes nothing. -->
+    <form id="perf-filter" method="get" th:action="@{/reports}" class="row g-2 align-items-end mb-3">
+      <div class="col-auto">
+        <label for="from" class="form-label mb-1">From</label>
+        <input type="date" id="from" name="from" class="form-control" min="2020-01-01" th:value="${performance.range.from}">
+      </div>
+      <div class="col-auto">
+        <label for="to" class="form-label mb-1">To</label>
+        <input type="date" id="to" name="to" class="form-control" min="2020-01-01" th:value="${performance.range.to}">
+      </div>
+      <div class="col-auto">
+        <button type="submit" class="btn btn-primary">Show</button>
+      </div>
+    </form>
+
+    <!-- Fixed sentences only: what was typed is never repeated here. -->
+    <div id="perf-range-errors" class="alert alert-warning" role="alert"
+         th:if="${rangeErrors != null and !#lists.isEmpty(rangeErrors)}">
+      <ul class="mb-1">
+        <li th:each="message : ${rangeErrors}" th:text="${message}">The start date is not a valid date.</li>
+      </ul>
+      <p class="mb-0">The last 30 days are shown instead.</p>
+    </div>
+
+    <p class="text-body-secondary">
+      Counts are of tickets reported in the range and assigned to you. The trend counts the resolutions you
+      made in the range; a reopened ticket resolved again counts twice.
+    </p>
+
+    <div id="perf-totals" class="row g-3 mb-3">
+      <div class="col-md-4">
+        <div class="card h-100">
+          <div class="card-body" id="perf-assigned">
+            <div class="text-body-secondary small">Assigned to me</div>
+            <div class="fs-3 fw-semibold" th:text="${performance.assigned}">0</div>
+            <div class="small text-body-secondary">
+              <span th:text="${performance.range.from}">2026-11-09</span> to
+              <span th:text="${performance.range.to}">2026-12-08</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card h-100">
+          <div class="card-body" id="perf-resolved">
+            <div class="text-body-secondary small">Resolved or closed</div>
+            <div class="fs-3 fw-semibold" th:text="${performance.resolved()}">0</div>
+            <div class="small text-body-secondary">of the tickets assigned to me</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card h-100">
+          <div class="card-body" id="perf-rating">
+            <div class="text-body-secondary small">Average rating</div>
+            <div class="fs-3 fw-semibold" th:text="${performance.rating.averageLabel()}">No ratings yet</div>
+            <div class="small text-body-secondary" th:if="${performance.rating.count > 0}"
+                 th:text="${performance.rating.count == 1} ? 'from 1 rating, out of 5' : 'from ' + ${performance.rating.count} + ' ratings, out of 5'">from 2 ratings</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Only when there is no resolution in the range either. -->
+    <p id="perf-empty" class="alert alert-info" th:if="${performance.nothingToShow()}">No tickets were assigned to you in this range.</p>
+
+    <div class="row g-3 mb-3">
+      <div class="col-lg-6">
+        <section class="card h-100" id="perf-status">
+          <div class="card-body">
+            <h2 class="h5">My tickets by status</h2>
+            <div th:replace="~{report/fragments :: chart('my-status', 'bar', 'My tickets by status', ${performance.byStatus})}"></div>
+          </div>
+        </section>
+      </div>
+      <div class="col-lg-6">
+        <section class="card h-100" id="perf-trend">
+          <!-- A resolution in the range may be of a ticket reported before it. -->
+          <div class="card-body" th:with="charts=${performance.trendChart()}">
+            <h2 class="h5">Resolved per day</h2>
+            <div th:replace="~{report/fragments :: trend('my-trend', 'Tickets I resolved per day', ${performance.trend}, false)}"></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- Local files only. The first is Chart.js; the second draws each chart from its table. -->
+  <script th:src="@{/vendor/chartjs/chart.umd.min.js}"></script>
+  <script th:src="@{/js/report-charts.js}"></script>
+</main>
+</body>
+</html>

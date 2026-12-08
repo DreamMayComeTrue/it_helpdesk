@@ -16,15 +16,18 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Static checks on the templates of Module 3 (templates/triage), Module 4
- * (templates/workflow), Module 5 (templates/comment) and Module 6 (templates/kb):
- * every POST form carries the CSRF fragment and posts to a route of those
- * modules, user text is never written unescaped, and nothing is loaded from
- * another site or run from the page itself.
+ * (templates/workflow), Module 5 (templates/comment), Module 6 (templates/kb),
+ * Module 7 (templates/report) and Module 8 (templates/audit): every POST form
+ * carries the CSRF fragment and posts to a route of those modules, user text is
+ * never written unescaped, and nothing is loaded from another site or run from
+ * the page itself. The one exception is named here: the two report pages load
+ * two local script files for their charts.
  */
 class ModuleTemplatesQaTest {
 
     private static final Path TEMPLATES = Path.of("src/main/resources/templates");
-    private static final List<String> MODULE_DIRS = List.of("workflow", "triage", "comment", "kb");
+    private static final List<String> MODULE_DIRS = List.of("workflow", "triage", "comment", "kb", "report",
+            "audit");
 
     private static final Pattern FORM = Pattern.compile("<form\\b([^>]*)>(.*?)</form>", Pattern.DOTALL);
     private static final Pattern ACTION = Pattern.compile("th:action=\"([^\"]*)\"");
@@ -33,7 +36,13 @@ class ModuleTemplatesQaTest {
     /** The Thymeleaf namespace is a name, not a link that is ever fetched. */
     private static final String THYMELEAF_NAMESPACE = "xmlns:th=\"http://www.thymeleaf.org\"";
 
-    /** The POST routes of Modules 3, 4, 5 and 6, written as Thymeleaf link paths. */
+    /** The only script tags a module template may hold: local files, on the report pages, in this order. */
+    private static final String CHART_JS_TAG = "<script th:src=\"@{/vendor/chartjs/chart.umd.min.js}\"></script>";
+    private static final String REPORT_CHARTS_TAG = "<script th:src=\"@{/js/report-charts.js}\"></script>";
+    /** The pages that draw charts. No other template may hold the two tags. */
+    private static final Set<String> CHART_PAGES = Set.of("report/dashboard.html", "report/performance.html");
+
+    /** The POST routes of Modules 3 to 8, written as Thymeleaf link paths. */
     private static final Set<String> POST_ROUTES = Set.of(
             "/tickets/{id}/status", "/tickets/{id}/confirm", "/tickets/{id}/reopen", "/tickets/{id}/rate",
             "/incidents/new", "/incidents/{id}/link", "/incidents/{id}/detach", "/incidents/{id}/resolve",
@@ -41,7 +50,9 @@ class ModuleTemplatesQaTest {
             // Module 5: comments, notifications and alerts.
             "/tickets/{id}/comments", "/notifications/{id}/read", "/notifications/read-all", "/alerts/{id}/ack",
             // Module 6: writing, editing, publishing and unpublishing articles. There is no delete route.
-            "/kb/manage/new", "/kb/manage/{id}/edit", "/kb/manage/{id}/publish", "/kb/manage/{id}/unpublish");
+            "/kb/manage/new", "/kb/manage/{id}/edit", "/kb/manage/{id}/publish", "/kb/manage/{id}/unpublish",
+            // Module 7: the download writes an audit row, so it is a POST. Module 8 has no POST route.
+            "/reports/export");
 
     /** The templates of these modules; a module that is not built yet has no directory. */
     private static List<Path> templates() throws IOException {
@@ -100,9 +111,87 @@ class ModuleTemplatesQaTest {
         assertThat(form.find()).as("the search page has one form only").isFalse();
     }
 
-    /** Where the POST forms of one module's templates go, as Thymeleaf link paths. */
+    @Test
+    void theModule7TemplatesExist() throws IOException {
+        assertThat(templates()).extracting(ModuleTemplatesQaTest::name)
+                .contains("report/dashboard.html", "report/performance.html", "report/fragments.html");
+    }
+
+    @Test
+    void everyModule7PostRouteIsTheTargetOfAFormAndNothingElseIs() throws IOException {
+        // The download and nothing else: the dashboard and the performance page only read.
+        assertThat(postTargetsIn("report")).containsOnly("/reports/export");
+    }
+
+    @Test
+    void theModule7FilterFormsAreGetsToTheReportsPage() throws IOException {
+        for (String page : List.of("report/dashboard.html", "report/performance.html")) {
+            Matcher form = FORM.matcher(Files.readString(TEMPLATES.resolve(page)));
+
+            assertThat(form.find()).as("a form in " + page).isTrue();
+            assertThat(form.group(1)).as(page).contains("method=\"get\"").contains("th:action=\"@{/reports}\"")
+                    .doesNotContain("method=\"post\"");
+            assertThat(form.group(2)).as(page).contains("name=\"from\"").contains("name=\"to\"")
+                    .doesNotContain("_csrf").doesNotContain("csrf}");
+        }
+        // The technician's page has that one form and no other: nothing on it posts.
+        assertThat(Files.readString(TEMPLATES.resolve("report/performance.html"))).containsOnlyOnce("<form")
+                .doesNotContain("method=\"post\"").doesNotContain("/reports/export");
+    }
+
+    @Test
+    void theAuditTemplatesPostNothing() throws IOException {
+        // Module 8 only reads. Without its directory (the module is not there yet) there is nothing to check
+        // and this passes; with it, no form of it may be a POST.
+        assertThat(postTargetsIn("audit")).isEmpty();
+    }
+
+    @Test
+    void theTwoChartScriptsAreOnTheReportPagesOnlyOnceEachAtTheEndOfMain() throws IOException {
+        for (Path file : templates()) {
+            String html = Files.readString(file);
+            if (CHART_PAGES.contains(name(file))) {
+                assertThat(html).as(file.toString()).containsOnlyOnce(CHART_JS_TAG)
+                        .containsOnlyOnce(REPORT_CHARTS_TAG);
+                // Chart.js first, then the file that uses it, then nothing more inside <main>.
+                assertThat(html).as(file.toString())
+                        .containsPattern(Pattern.quote(CHART_JS_TAG) + "\\s*" + Pattern.quote(REPORT_CHARTS_TAG)
+                                + "\\s*</main>");
+                // And no third one, however it is written.
+                assertThat(withoutTheChartScripts(file, html)).as(file.toString())
+                        .doesNotContainIgnoringCase("<script");
+            } else {
+                assertThat(html).as(file.toString()).doesNotContainIgnoringCase("<script");
+            }
+        }
+    }
+
+    /** "kb/search.html": the path of a template below the templates directory, with forward slashes. */
+    private static String name(Path file) {
+        return TEMPLATES.relativize(file).toString().replace('\\', '/');
+    }
+
+    /**
+     * The template text without the two script tags a chart page may hold. Only those two
+     * exact strings are taken out, and only on a chart page: any other script tag, and
+     * these two anywhere else, still fail the check for "&lt;script".
+     */
+    private static String withoutTheChartScripts(Path file, String html) {
+        if (!CHART_PAGES.contains(name(file))) {
+            return html;
+        }
+        return html.replace(CHART_JS_TAG, "").replace(REPORT_CHARTS_TAG, "");
+    }
+
+    /**
+     * Where the POST forms of one module's templates go, as Thymeleaf link paths. A module
+     * whose directory does not exist (it is not built yet) has no forms: an empty list.
+     */
     private static List<String> postTargetsIn(String dir) throws IOException {
         List<String> targets = new ArrayList<>();
+        if (!Files.isDirectory(TEMPLATES.resolve(dir))) {
+            return targets;
+        }
         try (Stream<Path> walk = Files.walk(TEMPLATES.resolve(dir))) {
             for (Path file : walk.filter(p -> p.toString().endsWith(".html")).toList()) {
                 Matcher form = FORM.matcher(Files.readString(file));
@@ -150,7 +239,8 @@ class ModuleTemplatesQaTest {
     @Test
     void noTemplateWritesTextUnescapedRunsScriptOrLoadsFromAnotherSite() throws IOException {
         for (Path file : templates()) {
-            String html = Files.readString(file);
+            // Everything below runs on the text without the two chart script tags of a report page.
+            String html = withoutTheChartScripts(file, Files.readString(file));
             assertThat(html).as(file.toString()).doesNotContain("th:utext").doesNotContain("[(")
                     .doesNotContainIgnoringCase("<script").doesNotContainIgnoringCase("javascript:")
                     .doesNotContainIgnoringCase("<iframe").doesNotContainIgnoringCase("<link");

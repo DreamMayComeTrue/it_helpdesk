@@ -68,6 +68,9 @@ public class RoleGuard implements HandlerInterceptor {
             rule("/kb/manage/*/unpublish", ADMIN_ONLY),
             rule("/kb/manage/**", STAFF),
             // Module 7: reports
+            // The download and anything under it is for admins only; the page itself is for staff (a technician
+            // sees their own figures there).
+            rule("/reports/export/**", ADMIN_ONLY),
             rule("/reports/**", STAFF),
             // Module 8: audit
             rule("/audit/**", ADMIN_ONLY));

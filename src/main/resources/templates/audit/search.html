@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/base :: layout(~{::title}, ~{::main})}">
+<head>
+  <title>Audit Log · FixDesk</title>
+</head>
+<body>
+<main th:with="f=${view.filter}">
+  <h1 class="h3 mb-3">Audit Log</h1>
+
+  <p class="text-body-secondary">
+    Every recorded action, newest first. This page only reads the log: entries are never changed or removed.
+  </p>
+
+  <!-- Fixed messages only: a value that was not valid is never shown again. -->
+  <div id="audit-filter-errors" class="alert alert-warning" role="alert" th:unless="${#lists.isEmpty(f.errors)}">
+    <ul class="mb-0">
+      <li th:each="e : ${f.errors}" th:text="${e}">A filter was not valid.</li>
+    </ul>
+  </div>
+
+  <!-- A plain GET: searching changes nothing. The values shown are the checked ones that were really used. -->
+  <form id="audit-filter" method="get" th:action="@{/audit}" class="row g-2 align-items-end mb-3">
+    <div class="col-sm-6 col-lg-3">
+      <label for="audit-actor" class="form-label">Actor</label>
+      <select id="audit-actor" name="actor" class="form-select">
+        <option value="">Anyone</option>
+        <option value="system" th:selected="${f.systemOnly}">System / no actor</option>
+        <!-- A user who is filtered on but not among the listed ones stays a choice, so the search can be repeated. -->
+        <option th:if="${f.actorId != null and !view.listsActor()}" th:value="${f.actorId}" selected="selected" th:text="'User #' + ${f.actorId}">User #9</option>
+        <!-- A name is text a person typed: th:text. -->
+        <option th:each="a : ${view.actors}" th:value="${a.id}" th:selected="${f.actorId != null and f.actorId == a.id}" th:text="${a.label()}">Name (ROLE, #1)</option>
+      </select>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <label for="audit-action" class="form-label">Action</label>
+      <select id="audit-action" name="action" class="form-select">
+        <option value="">Any action</option>
+        <option th:if="${f.action != null and !view.listsAction()}" th:value="${f.action}" selected="selected" th:text="${f.action}">ACTION</option>
+        <option th:each="name : ${view.actions}" th:value="${name}" th:selected="${name == f.action}" th:text="${name}">LOGIN_SUCCESS</option>
+      </select>
+    </div>
+    <div class="col-sm-6 col-lg-2">
+      <label for="audit-entity-type" class="form-label">Entity</label>
+      <select id="audit-entity-type" name="entityType" class="form-select">
+        <option value="">Any</option>
+        <option th:each="type : ${view.entityTypes}" th:value="${type}" th:selected="${type == f.entityType}" th:text="${type}">TICKET</option>
+      </select>
+    </div>
+    <div class="col-sm-6 col-lg-2">
+      <label for="audit-entity-id" class="form-label">Entity id</label>
+      <input type="number" min="1" id="audit-entity-id" name="entityId" class="form-control"
+             th:value="${f.entityIdParam()}">
+    </div>
+    <div class="col-sm-6 col-lg-2">
+      <label for="audit-size" class="form-label">Rows per page</label>
+      <select id="audit-size" name="size" class="form-select">
+        <option value="25" th:selected="${f.size == 25}">25</option>
+        <option value="50" th:selected="${f.size == 50}">50</option>
+        <option value="100" th:selected="${f.size == 100}">100</option>
+      </select>
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <label for="audit-from" class="form-label">From</label>
+      <input type="date" id="audit-from" name="from" class="form-control" th:value="${f.fromParam()}">
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <label for="audit-to" class="form-label">To</label>
+      <input type="date" id="audit-to" name="to" class="form-control" th:value="${f.toParam()}">
+    </div>
+    <div class="col-sm-6 col-lg-3">
+      <div class="form-check mb-2">
+        <input class="form-check-input" type="checkbox" id="audit-security" name="security" value="1"
+               th:checked="${f.securityOnly}">
+        <label class="form-check-label" for="audit-security">Security events only</label>
+      </div>
+    </div>
+    <div class="col-sm-6 col-lg-3 d-flex gap-2">
+      <button type="submit" class="btn btn-primary">Search</button>
+      <a class="btn btn-outline-secondary" th:href="@{/audit}">Clear</a>
+    </div>
+  </form>
+
+  <p id="audit-empty" class="text-body-secondary" th:if="${#lists.isEmpty(view.rows)}">No audit entries match these filters.</p>
+
+  <!-- Names, details and addresses are stored text: th:text everywhere. -->
+  <div class="table-responsive" th:unless="${#lists.isEmpty(view.rows)}">
+    <table id="audit-table" class="table table-sm table-hover">
+      <thead>
+      <tr>
+        <th scope="col">Time</th>
+        <th scope="col">Actor</th>
+        <th scope="col">Action</th>
+        <th scope="col">Entity</th>
+        <th scope="col">Detail</th>
+        <th scope="col">IP</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr th:each="row : ${view.rows}">
+        <td class="text-nowrap" th:text="${#temporals.format(row.createdAt, 'yyyy-MM-dd HH:mm:ss')}">2026-12-01 09:00:00</td>
+        <td>
+          <span class="text-body-secondary" th:if="${row.actorId == null}">System</span>
+          <span th:if="${row.actorId != null}"
+                th:text="${row.actorName != null} ? ${row.actorName} : 'User #' + ${row.actorId}">Name</span>
+          <span class="badge text-bg-secondary" th:if="${row.actorRole != null}" th:text="${row.actorRole}">ROLE</span>
+        </td>
+        <td th:text="${row.action}">LOGIN_SUCCESS</td>
+        <td class="text-nowrap">
+          <a th:if="${row.ticketLink()}" th:href="@{/audit/tickets/{id}(id=${row.entityId})}"
+             th:text="'TICKET #' + ${row.entityId}">TICKET #7</a>
+          <span th:if="${!row.ticketLink() and row.entityType != null}"
+                th:text="${row.entityId != null} ? ${row.entityType} + ' #' + ${row.entityId} : ${row.entityType}">USER #2</span>
+        </td>
+        <td class="text-break" th:text="${row.detail}">Detail</td>
+        <td class="text-nowrap" th:text="${row.ipAddress}">127.0.0.1</td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Every value of a link is one of the checked filters, and Thymeleaf encodes each of them. -->
+  <nav id="audit-paging" class="d-flex align-items-center gap-3" aria-label="Pages of the audit log">
+    <a class="btn btn-sm btn-outline-secondary" id="audit-newer" th:if="${f.page gt 1}"
+       th:href="@{/audit(actor=${f.actorParam()},action=${f.actionParam()},entityType=${f.entityTypeParam()},entityId=${f.entityIdParam()},from=${f.fromParam()},to=${f.toParam()},size=${f.size},security=${f.securityParam()},page=${f.page - 1})}">Newer</a>
+    <span th:text="'Page ' + ${f.page}">Page 1</span>
+    <a class="btn btn-sm btn-outline-secondary" id="audit-older" th:if="${view.older()}"
+       th:href="@{/audit(actor=${f.actorParam()},action=${f.actionParam()},entityType=${f.entityTypeParam()},entityId=${f.entityIdParam()},from=${f.fromParam()},to=${f.toParam()},size=${f.size},security=${f.securityParam()},page=${f.page + 1})}">Older</a>
+  </nav>
+</main>
+</body>
+</html>

@@ -16,7 +16,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.List;
 
 import com.rootcause.fixdesk.common.AuditService;
-import com.rootcause.fixdesk.common.ComingSoonController;
+import com.rootcause.fixdesk.report.ReportController;
+import com.rootcause.fixdesk.report.ReportFixtures;
+import com.rootcause.fixdesk.report.ReportService;
 import com.rootcause.fixdesk.security.SessionUser;
 import com.rootcause.fixdesk.ticket.TicketController;
 import com.rootcause.fixdesk.ticket.TicketService;
@@ -36,7 +38,7 @@ import org.springframework.test.web.servlet.MockMvc;
  * no NotificationService, and the layout renders the bell and the banner slot
  * exactly as it did before.
  */
-@WebMvcTest(controllers = {ComingSoonController.class, TicketController.class})
+@WebMvcTest(controllers = {ReportController.class, TicketController.class})
 class LayoutWithoutBadgeTest {
 
     private static final String BELL_AS_BEFORE =
@@ -51,6 +53,8 @@ class LayoutWithoutBadgeTest {
     @MockitoBean
     private TicketService ticketService;
     @MockitoBean
+    private ReportService reportService;
+    @MockitoBean
     private UserService userService;
     @MockitoBean
     private AuditService auditService;
@@ -58,6 +62,7 @@ class LayoutWithoutBadgeTest {
     @BeforeEach
     void sessionsAreStillValid() {
         stubActive(userService, USER, TECH, ADMIN);
+        ReportFixtures.stubEmpty(reportService);
     }
 
     private String page(SessionUser who, String path, String viewName) throws Exception {
@@ -78,7 +83,8 @@ class LayoutWithoutBadgeTest {
     @Test
     void aStaffPageRendersWithTheBellHiddenAndTheBannerSlotEmpty() throws Exception {
         for (SessionUser who : List.of(TECH, ADMIN)) {
-            String html = page(who, "/reports", "common/coming-soon");
+            // A technician gets their own performance page, an admin the dashboard.
+            String html = page(who, "/reports", who.isAdmin() ? "report/dashboard" : "report/performance");
 
             assertThat(html).as(who.name()).contains(BELL_AS_BEFORE).contains(BANNER_AS_BEFORE)
                     .doesNotContain("urgent alert").doesNotContain("alert-danger");

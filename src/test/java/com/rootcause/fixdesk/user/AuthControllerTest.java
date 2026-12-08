@@ -23,9 +23,11 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 import com.rootcause.fixdesk.common.AuditService;
-import com.rootcause.fixdesk.common.ComingSoonController;
 import com.rootcause.fixdesk.common.HomeController;
 import com.rootcause.fixdesk.common.Role;
+import com.rootcause.fixdesk.report.ReportController;
+import com.rootcause.fixdesk.report.ReportFixtures;
+import com.rootcause.fixdesk.report.ReportService;
 import com.rootcause.fixdesk.security.CsrfTokens;
 import com.rootcause.fixdesk.security.PasswordService;
 import com.rootcause.fixdesk.security.SessionUser;
@@ -41,7 +43,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 /** Login, register, logout and the interceptor chain, through MockMvc with mocked services. */
-@WebMvcTest(controllers = {AuthController.class, HomeController.class, ComingSoonController.class,
+@WebMvcTest(controllers = {AuthController.class, HomeController.class, ReportController.class,
         TicketController.class})
 class AuthControllerTest {
 
@@ -59,6 +61,9 @@ class AuthControllerTest {
     /** /tickets/mine is the USER start page; an empty list is enough here. */
     @MockitoBean
     private TicketService ticketService;
+    /** /reports is the ADMIN start page and the technician's performance page; no tickets are enough here. */
+    @MockitoBean
+    private ReportService reportService;
 
     @BeforeEach
     void activeAccountsAndValidPasswords() {
@@ -68,6 +73,7 @@ class AuthControllerTest {
             return Stream.of(USER, TECH, ADMIN, SCRIPT).filter(known -> known.id() == id).findFirst();
         });
         when(passwordService.validate(anyString())).thenReturn(Optional.empty());
+        ReportFixtures.stubEmpty(reportService);
     }
 
     private static MockHttpSession session(SessionUser user) {
