@@ -63,7 +63,9 @@ public class RoleGuard implements HandlerInterceptor {
             // Module 5: alerts and voice call
             rule("/alerts/**", STAFF),
             rule("/call/**", STAFF),
-            // Module 6: knowledge base management
+            // Module 6: knowledge base management. Staff write articles; only an admin publishes or unpublishes.
+            rule("/kb/manage/*/publish", ADMIN_ONLY),
+            rule("/kb/manage/*/unpublish", ADMIN_ONLY),
             rule("/kb/manage/**", STAFF),
             // Module 7: reports
             rule("/reports/**", STAFF),

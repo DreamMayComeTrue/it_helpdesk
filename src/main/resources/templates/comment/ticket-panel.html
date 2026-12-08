@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+  Module 5's part of the ticket page. ticket/detail.html includes it like this, only when
+  the model has the comment panel:
+    <div th:replace="~{comment/ticket-panel :: thread(${commentPanel})}"></div>
+  The service decides canPost for the person looking at the page and checks the same rule
+  again on the POST. Names and comment text are user text: th:text only. Every comment is
+  visible to everyone who may open the ticket; there are no internal notes.
+-->
+
+<div th:fragment="thread(panel)" id="comment-thread">
+
+  <p class="text-body-secondary" id="no-comments" th:if="${#lists.isEmpty(panel.comments)}">No comments yet.</p>
+
+  <ul class="list-group list-group-flush mb-3" id="comments" th:unless="${#lists.isEmpty(panel.comments)}">
+    <li class="list-group-item px-0" th:each="c : ${panel.comments}">
+      <div>
+        <span class="fw-semibold" th:text="${c.authorName}">Name</span>
+        <span class="badge text-bg-secondary" th:text="${c.roleLabel()}">User</span>
+        <span class="text-body-secondary small"
+              th:text="${#temporals.format(c.createdAt, 'd MMM yyyy, HH:mm')}">1 Dec 2026, 09:00</span>
+      </div>
+      <!-- pre-wrap keeps the line breaks of a comment without turning them into markup. -->
+      <p class="mb-0 mt-1 comment-body" style="white-space: pre-wrap" th:text="${c.body}">Comment</p>
+    </li>
+  </ul>
+
+  <!-- The reporter, the assigned technician or an admin, while the ticket is not closed. -->
+  <form id="comment-form" th:if="${panel.canPost}"
+        th:action="@{/tickets/{id}/comments(id=${panel.ticketId})}" th:object="${commentForm}" method="post" novalidate>
+    <input th:replace="~{layout/fragments :: csrf}">
+    <div class="mb-3">
+      <label for="comment-body" class="form-label">Add a comment</label>
+      <textarea id="comment-body" class="form-control" rows="3" maxlength="2000" required
+                th:field="*{body}" th:errorclass="is-invalid"></textarea>
+      <div class="invalid-feedback" th:errors="*{body}"></div>
+      <div class="form-text">Everyone who can open this ticket sees your comment.</div>
+    </div>
+    <button type="submit" class="btn btn-primary">Post comment</button>
+  </form>
+
+  <!-- A fixed sentence for each reason; the reason itself is a code set by the service. -->
+  <p class="text-body-secondary mb-0" id="comments-closed"
+     th:if="${!panel.canPost and panel.notAllowedReason == 'closed'}">This ticket is closed, so new comments are not accepted.</p>
+  <p class="text-body-secondary mb-0" id="comments-read-only"
+     th:if="${!panel.canPost and panel.notAllowedReason != 'closed'}">Only the reporter, the assigned technician and admins can comment on this ticket.</p>
+
+</div>
+
+</body>
+</html>

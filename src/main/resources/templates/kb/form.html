@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<!-- Shared by "new article" and "edit article": the controller sets ${editing} and ${articleId}. -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/base :: layout(~{::title}, ~{::main})}">
+<head>
+  <title th:text="(${editing} ? 'Edit article' : 'New article') + ' · FixDesk'">New article · FixDesk</title>
+</head>
+<body>
+<main>
+  <h1 class="h3 mb-3" th:text="${editing} ? 'Edit article' : 'New article'">New article</h1>
+
+  <div class="row">
+    <div class="col-lg-9">
+      <!--
+        Only the title, the category and the text are read from this form. The author is the
+        person logged in, and whether the article is published is decided on the list page.
+      -->
+      <form th:action="${editing} ? @{/kb/manage/{id}/edit(id=${articleId})} : @{/kb/manage/new}"
+            th:object="${form}" method="post" novalidate id="kb-article-form">
+        <input th:replace="~{layout/fragments :: csrf}">
+
+        <div class="alert alert-danger" role="alert" th:each="message : ${#fields.globalErrors()}"
+             th:text="${message}">Error</div>
+
+        <div class="mb-3">
+          <label for="title" class="form-label">Title</label>
+          <input type="text" id="title" class="form-control" th:field="*{title}" th:errorclass="is-invalid"
+                 maxlength="150" required>
+          <div class="form-text">The problem in the reader's words, for example "Projector shows no picture".</div>
+          <div class="invalid-feedback" th:errors="*{title}"></div>
+        </div>
+
+        <div class="mb-3">
+          <label for="categoryId" class="form-label">Category</label>
+          <select id="categoryId" class="form-select" th:field="*{categoryId}" th:errorclass="is-invalid" required>
+            <option value="">Choose a category</option>
+            <option th:each="category : ${categories}" th:value="${category.id}"
+                    th:text="${category.name}">Network</option>
+          </select>
+          <div class="invalid-feedback" th:errors="*{categoryId}"></div>
+        </div>
+
+        <div class="mb-3">
+          <label for="body" class="form-label">Article text</label>
+          <textarea id="body" class="form-control" rows="14" maxlength="10000" required
+                    th:field="*{body}" th:errorclass="is-invalid"></textarea>
+          <div class="form-text">Plain text. Line breaks are kept. Write the steps a reader can try before reporting a problem.</div>
+          <div class="invalid-feedback" th:errors="*{body}"></div>
+        </div>
+
+        <p class="text-body-secondary" id="kb-draft-rule" th:if="${session.currentUser.role.name() != 'ADMIN'}">
+          An admin publishes articles. A published article you edit becomes a draft again until an admin publishes it.
+        </p>
+
+        <button type="submit" class="btn btn-primary" th:text="${editing} ? 'Save changes' : 'Save as draft'">Save as draft</button>
+        <a class="btn btn-link" th:href="@{/kb/manage}">Back</a>
+      </form>
+    </div>
+  </div>
+</main>
+</body>
+</html>

@@ -132,11 +132,14 @@
     </div>
   </section>
 
-  <!-- Module 5 fills this with the comment thread. -->
+  <!-- Module 5: the comment thread and, for whoever may post, the form. -->
   <section id="ticket-comments" class="card mb-3">
     <div class="card-body">
       <h2 class="h5">Comments</h2>
-      <p class="text-body-secondary mb-0">Comments will appear here.</p>
+      <p class="text-body-secondary mb-0" th:if="${commentPanel == null}">Comments will appear here.</p>
+      <th:block th:if="${commentPanel != null}">
+        <div th:replace="~{comment/ticket-panel :: thread(${commentPanel})}"></div>
+      </th:block>
     </div>
   </section>
 </main>

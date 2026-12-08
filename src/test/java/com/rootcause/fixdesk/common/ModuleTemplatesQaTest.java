@@ -15,15 +15,16 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * Static checks on the templates of Module 3 (templates/triage) and Module 4
- * (templates/workflow): every POST form carries the CSRF fragment and posts to a
- * route of those modules, user text is never written unescaped, and nothing is
- * loaded from another site or run from the page itself.
+ * Static checks on the templates of Module 3 (templates/triage), Module 4
+ * (templates/workflow), Module 5 (templates/comment) and Module 6 (templates/kb):
+ * every POST form carries the CSRF fragment and posts to a route of those
+ * modules, user text is never written unescaped, and nothing is loaded from
+ * another site or run from the page itself.
  */
 class ModuleTemplatesQaTest {
 
     private static final Path TEMPLATES = Path.of("src/main/resources/templates");
-    private static final List<String> MODULE_DIRS = List.of("workflow", "triage");
+    private static final List<String> MODULE_DIRS = List.of("workflow", "triage", "comment", "kb");
 
     private static final Pattern FORM = Pattern.compile("<form\\b([^>]*)>(.*?)</form>", Pattern.DOTALL);
     private static final Pattern ACTION = Pattern.compile("th:action=\"([^\"]*)\"");
@@ -32,13 +33,17 @@ class ModuleTemplatesQaTest {
     /** The Thymeleaf namespace is a name, not a link that is ever fetched. */
     private static final String THYMELEAF_NAMESPACE = "xmlns:th=\"http://www.thymeleaf.org\"";
 
-    /** The POST routes of Modules 3 and 4, written as Thymeleaf link paths. */
+    /** The POST routes of Modules 3, 4, 5 and 6, written as Thymeleaf link paths. */
     private static final Set<String> POST_ROUTES = Set.of(
             "/tickets/{id}/status", "/tickets/{id}/confirm", "/tickets/{id}/reopen", "/tickets/{id}/rate",
             "/incidents/new", "/incidents/{id}/link", "/incidents/{id}/detach", "/incidents/{id}/resolve",
-            "/triage/{id}/override", "/triage/{id}/assign");
+            "/triage/{id}/override", "/triage/{id}/assign",
+            // Module 5: comments, notifications and alerts.
+            "/tickets/{id}/comments", "/notifications/{id}/read", "/notifications/read-all", "/alerts/{id}/ack",
+            // Module 6: writing, editing, publishing and unpublishing articles. There is no delete route.
+            "/kb/manage/new", "/kb/manage/{id}/edit", "/kb/manage/{id}/publish", "/kb/manage/{id}/unpublish");
 
-    /** The templates of both modules; a module that is not built yet has no directory. */
+    /** The templates of these modules; a module that is not built yet has no directory. */
     private static List<Path> templates() throws IOException {
         List<Path> files = new ArrayList<>();
         for (String dir : MODULE_DIRS) {
@@ -57,6 +62,59 @@ class ModuleTemplatesQaTest {
     void theWorkflowTemplatesExist() throws IOException {
         assertThat(templates()).extracting(p -> p.getFileName().toString())
                 .contains("ticket-panel.html", "incidents.html", "incident-form.html", "incident-detail.html");
+    }
+
+    @Test
+    void theModule5TemplatesExist() throws IOException {
+        assertThat(templates()).extracting(p -> TEMPLATES.relativize(p).toString().replace('\\', '/'))
+                .contains("comment/ticket-panel.html", "comment/notifications.html", "comment/alerts.html");
+    }
+
+    @Test
+    void theModule6TemplatesExist() throws IOException {
+        assertThat(templates()).extracting(p -> TEMPLATES.relativize(p).toString().replace('\\', '/'))
+                .contains("kb/search.html", "kb/article.html", "kb/manage.html", "kb/form.html");
+    }
+
+    @Test
+    void everyModule5PostRouteIsTheTargetOfAFormInItsTemplates() throws IOException {
+        assertThat(postTargetsIn("comment")).contains("/tickets/{id}/comments", "/notifications/{id}/read",
+                "/notifications/read-all", "/alerts/{id}/ack");
+    }
+
+    @Test
+    void everyModule6PostRouteIsTheTargetOfAFormInItsTemplatesAndNothingElseIs() throws IOException {
+        // Exactly these four: no form posts to a route that would delete an article.
+        assertThat(postTargetsIn("kb")).containsOnly("/kb/manage/new", "/kb/manage/{id}/edit",
+                "/kb/manage/{id}/publish", "/kb/manage/{id}/unpublish");
+    }
+
+    @Test
+    void theModule6SearchFormIsAGetToTheSearchPage() throws IOException {
+        Matcher form = FORM.matcher(Files.readString(TEMPLATES.resolve("kb/search.html")));
+
+        assertThat(form.find()).as("the search page has a form").isTrue();
+        assertThat(form.group(1)).contains("method=\"get\"").contains("th:action=\"@{/kb}\"")
+                .doesNotContain("method=\"post\"");
+        assertThat(form.group(2)).contains("name=\"q\"").contains("maxlength=\"100\"");
+        assertThat(form.find()).as("the search page has one form only").isFalse();
+    }
+
+    /** Where the POST forms of one module's templates go, as Thymeleaf link paths. */
+    private static List<String> postTargetsIn(String dir) throws IOException {
+        List<String> targets = new ArrayList<>();
+        try (Stream<Path> walk = Files.walk(TEMPLATES.resolve(dir))) {
+            for (Path file : walk.filter(p -> p.toString().endsWith(".html")).toList()) {
+                Matcher form = FORM.matcher(Files.readString(file));
+                while (form.find()) {
+                    Matcher action = ACTION.matcher(form.group(1));
+                    if (action.find() && form.group(1).contains("method=\"post\"")) {
+                        targets.addAll(linkPaths(action.group(1)));
+                    }
+                }
+            }
+        }
+        return targets;
     }
 
     @Test
@@ -105,12 +163,13 @@ class ModuleTemplatesQaTest {
 
     /**
      * These paths answer to GET with a form page and to POST with the change, so a GET
-     * form may open them: /incidents/new, and the override and assign pages.
+     * form may open them: /incidents/new, the override and assign pages, and the pages
+     * for a new article and for editing one.
      */
     private static List<String> withoutPagesThatAlsoHaveAForm(List<String> paths) {
         return paths.stream()
-                .filter(path -> !Set.of("/incidents/new", "/triage/{id}/override", "/triage/{id}/assign")
-                        .contains(path))
+                .filter(path -> !Set.of("/incidents/new", "/triage/{id}/override", "/triage/{id}/assign",
+                        "/kb/manage/new", "/kb/manage/{id}/edit").contains(path))
                 .toList();
     }
 

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/base :: layout(~{::title}, ~{::main})}">
+<head>
+  <title>Alerts · FixDesk</title>
+</head>
+<body>
+<main>
+  <h1 class="h3 mb-3">Alerts</h1>
+
+  <p class="text-body-secondary">
+    An urgent ticket alerts the staff on duty. Acknowledge an alert to tell everyone that somebody is dealing with it.
+    One acknowledgement is enough for a ticket.
+  </p>
+
+  <div class="card" id="no-alerts" th:if="${alerts.empty()}">
+    <div class="card-body text-center py-5">
+      <p class="mb-0">No urgent alerts.</p>
+    </div>
+  </div>
+
+  <!--
+    Only the ticket number, its level, status and location are shown: a staff member who
+    sees an alert may not be allowed to open the ticket. The ticket page checks access again.
+  -->
+  <section class="mb-4" id="waiting-alerts" th:unless="${#lists.isEmpty(alerts.waiting)}">
+    <h2 class="h5">Waiting for acknowledgement</h2>
+    <!-- The list has a limit. What does not fit is counted here, never left out silently. -->
+    <p class="alert alert-warning" id="more-waiting-alerts" role="status" th:if="${alerts.moreWaiting > 0}">
+      The <span th:text="${#lists.size(alerts.waiting)}">200</span> alerts that have waited longest are shown.
+      <span th:text="${alerts.moreWaiting == 1} ? '1 more alert is waiting and appears here as these are acknowledged.'
+                     : ${alerts.moreWaiting} + ' more alerts are waiting and appear here as these are acknowledged.'">12 more alerts are waiting and appear here as these are acknowledged.</span>
+    </p>
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <thead>
+        <tr>
+          <th scope="col">Ticket</th>
+          <th scope="col">Level</th>
+          <th scope="col">Location</th>
+          <th scope="col">Contacted</th>
+          <th scope="col">Sent</th>
+          <th scope="col">Action</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="row : ${alerts.waiting}">
+          <td><a th:href="@{/tickets/{id}(id=${row.ticketId})}" th:text="'Ticket #' + ${row.ticketId}">Ticket #7</a></td>
+          <td>
+            <span class="badge" th:classappend="${row.lifeSafety()} ? 'text-bg-danger' : 'text-bg-warning'"
+                  th:text="${row.levelLabel()}">Life safety</span>
+          </td>
+          <td th:text="${row.locationLabel()}">Block A - Block A escalator</td>
+          <td th:text="${row.contactedName != null} ? ${row.contactedName} : 'Nobody on duty'">Farid Rahman</td>
+          <td class="text-nowrap" th:text="${#temporals.format(row.sentAt, 'd MMM yyyy, HH:mm')}">1 Dec 2026, 09:00</td>
+          <td>
+            <form class="m-0" th:action="@{/alerts/{id}/ack(id=${row.escalationId})}" method="post">
+              <input th:replace="~{layout/fragments :: csrf}">
+              <button type="submit" class="btn btn-sm btn-danger">Acknowledge</button>
+            </form>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="recent-alerts" th:unless="${#lists.isEmpty(alerts.recent)}">
+    <h2 class="h5">Recent</h2>
+    <div class="table-responsive">
+      <table class="table align-middle">
+        <thead>
+        <tr>
+          <th scope="col">Ticket</th>
+          <th scope="col">Level</th>
+          <th scope="col">Location</th>
+          <th scope="col">Contacted</th>
+          <th scope="col">Sent</th>
+          <th scope="col">Acknowledged</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="row : ${alerts.recent}">
+          <td><a th:href="@{/tickets/{id}(id=${row.ticketId})}" th:text="'Ticket #' + ${row.ticketId}">Ticket #7</a></td>
+          <td>
+            <span class="badge" th:classappend="${row.lifeSafety()} ? 'text-bg-danger' : 'text-bg-warning'"
+                  th:text="${row.levelLabel()}">Life safety</span>
+          </td>
+          <td th:text="${row.locationLabel()}">Block A - Block A escalator</td>
+          <td th:text="${row.contactedName != null} ? ${row.contactedName} : 'Nobody on duty'">Farid Rahman</td>
+          <td class="text-nowrap" th:text="${#temporals.format(row.sentAt, 'd MMM yyyy, HH:mm')}">1 Dec 2026, 09:00</td>
+          <td>
+            <th:block th:if="${row.acknowledgedAt != null}">
+              <span th:text="${row.acknowledgedByName != null} ? ${row.acknowledgedByName} : 'Staff'">Farid Rahman</span>
+              <span class="text-body-secondary text-nowrap"
+                    th:text="${#temporals.format(row.acknowledgedAt, 'd MMM yyyy, HH:mm')}">1 Dec 2026, 09:02</span>
+            </th:block>
+            <!-- Never acknowledged, and the ticket is no longer open. -->
+            <span class="text-body-secondary" th:if="${row.acknowledgedAt == null}"
+                  th:text="'Not acknowledged; the ticket is ' + ${row.ticketStatusLabel()}">Not acknowledged; the ticket is Closed</span>
+          </td>
+        </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</body>
+</html>

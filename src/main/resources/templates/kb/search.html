@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/base :: layout(~{::title}, ~{::main})}">
+<head>
+  <title>Knowledge Base · FixDesk</title>
+</head>
+<body>
+<main>
+  <h1 class="h3 mb-3">Knowledge Base</h1>
+
+  <p class="text-body-secondary">
+    Articles written by the IT Support Unit. Many common problems have a fix you can try yourself.
+  </p>
+
+  <!-- A plain GET: searching changes nothing. What was typed is shown again as text, never as markup. -->
+  <form th:action="@{/kb}" method="get" class="d-flex gap-2 mb-4" role="search" id="kb-search-form">
+    <label for="q" class="visually-hidden">Search articles</label>
+    <input type="search" id="q" name="q" class="form-control" maxlength="100" th:value="${search.query}"
+           placeholder="For example: cannot connect to Wi-Fi">
+    <button type="submit" class="btn btn-primary text-nowrap">Search</button>
+  </form>
+
+  <h2 class="h5" id="kb-most-viewed" th:if="${!search.searched and !#lists.isEmpty(search.results)}">Most viewed articles</h2>
+  <h2 class="h5" id="kb-results-for" th:if="${search.searched}">
+    Results for <span class="fw-semibold" th:text="${search.query}">printer</span>
+  </h2>
+
+  <!-- Published articles only. Titles and snippets are text somebody typed: th:text. -->
+  <div class="list-group" id="kb-results" th:unless="${#lists.isEmpty(search.results)}">
+    <div class="list-group-item" th:each="r : ${search.results}">
+      <div>
+        <a class="fw-semibold" th:href="@{/kb/{id}(id=${r.id})}" th:text="${r.title}">Title</a>
+        <span class="badge text-bg-secondary" th:text="${r.categoryName}">Network</span>
+      </div>
+      <p class="mb-1 mt-1 text-body-secondary" style="white-space: pre-wrap" th:text="${r.preview()}">Snippet</p>
+      <span class="small text-body-secondary"
+            th:text="${r.viewCount == 1} ? '1 view' : ${r.viewCount} + ' views'">3 views</span>
+    </div>
+  </div>
+
+  <div class="card" id="kb-no-match" th:if="${search.searched and #lists.isEmpty(search.results)}">
+    <div class="card-body text-center py-5">
+      <p class="mb-3">No articles match your search.</p>
+      <!-- Only a user files tickets; staff get the sentence alone. -->
+      <a class="btn btn-primary" id="kb-report-link" th:if="${session.currentUser.role.name() == 'USER'}"
+         th:href="@{/tickets/new}">Report a problem</a>
+    </div>
+  </div>
+
+  <div class="card" id="kb-empty" th:if="${!search.searched and #lists.isEmpty(search.results)}">
+    <div class="card-body text-center py-5">
+      <p class="mb-0">There are no published articles yet.</p>
+    </div>
+  </div>
+</main>
+</body>
+</html>

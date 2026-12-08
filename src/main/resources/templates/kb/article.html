@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/base :: layout(~{::title}, ~{::main})}">
+<head>
+  <title th:text="${article.title} + ' · FixDesk'">Article · FixDesk</title>
+</head>
+<body>
+<main>
+  <p class="mb-2"><a th:href="@{/kb}">Back to the knowledge base</a></p>
+
+  <h1 class="h3 mb-2">
+    <span th:text="${article.title}">Title</span>
+    <span class="badge text-bg-warning" id="kb-draft" th:unless="${article.published}">Draft</span>
+  </h1>
+
+  <!-- The service shows a draft only to its author and to admins. -->
+  <p class="text-body-secondary" id="kb-draft-note" th:unless="${article.published}">
+    This article is a draft. Only its author and admins can open it until an admin publishes it.
+  </p>
+
+  <p class="text-body-secondary small mb-3" id="kb-meta">
+    <span class="badge text-bg-secondary" th:text="${article.categoryName}">Network</span>
+    <span>Written by <span th:text="${article.authorName}">Farid Rahman</span></span>
+    <span th:text="'on ' + ${#temporals.format(article.createdAt, 'd MMM yyyy')}">on 1 Dec 2026</span>
+    <span th:if="${article.updatedAt != null}"
+          th:text="'· Last changed ' + ${#temporals.format(article.updatedAt, 'd MMM yyyy, HH:mm')}">· Last changed 2 Dec 2026, 09:00</span>
+    <span th:text="${article.viewCount == 1} ? '· 1 view' : '· ' + ${article.viewCount} + ' views'">· 3 views</span>
+  </p>
+
+  <div class="card">
+    <div class="card-body">
+      <!-- pre-wrap keeps the line breaks of the text without turning them into markup. -->
+      <div id="kb-body" style="white-space: pre-wrap" th:text="${article.body}">Text</div>
+    </div>
+  </div>
+</main>
+</body>
+</html>

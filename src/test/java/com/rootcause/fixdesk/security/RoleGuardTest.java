@@ -68,6 +68,16 @@ class RoleGuardTest {
             "/incidents/3/detach,    false, true,  true",
             "/incidents/3/resolve,   false, true,  true",
             "/ai-actions/4/approve,  false, true,  true",
+            // Module 5: comments and notifications are checked in the service; alerts are for staff.
+            "/tickets/5/comments,    true,  true,  true",
+            "/notifications/4/read,  true,  true,  true",
+            "/notifications/read-all, true, true,  true",
+            "/alerts,                false, true,  true",
+            // Module 6: staff write and edit articles; only an admin publishes or unpublishes.
+            "/kb/manage/3/publish,   false, false, true",
+            "/kb/manage/3/unpublish, false, false, true",
+            "/kb/manage/3/edit,      false, true,  true",
+            "/kb/manage/new,         false, true,  true",
     })
     void rulesFollowTheAccessTable(String path, boolean user, boolean technician, boolean admin) {
         PathContainer container = PathContainer.parsePath(path);

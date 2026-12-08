@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout/base :: layout(~{::title}, ~{::main})}">
+<head>
+  <title>Notifications · FixDesk</title>
+</head>
+<body>
+<main>
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Notifications</h1>
+    <form class="m-0" id="read-all-form" th:unless="${#lists.isEmpty(notifications)}"
+          th:action="@{/notifications/read-all}" method="post">
+      <input th:replace="~{layout/fragments :: csrf}">
+      <button type="submit" class="btn btn-outline-primary">Mark all as read</button>
+    </form>
+  </div>
+
+  <div class="card" id="no-notifications" th:if="${#lists.isEmpty(notifications)}">
+    <div class="card-body text-center py-5">
+      <p class="mb-0">You have no notifications.</p>
+    </div>
+  </div>
+
+  <!-- Only the session user's own rows are ever in this list. The ticket page checks access again. -->
+  <div class="table-responsive" th:unless="${#lists.isEmpty(notifications)}">
+    <table class="table align-middle" id="notifications">
+      <thead>
+      <tr>
+        <th scope="col">Message</th>
+        <th scope="col">Time</th>
+        <th scope="col">Ticket</th>
+        <th scope="col">Status</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr th:each="n : ${notifications}">
+        <td>
+          <span class="badge text-bg-primary" th:if="${!n.read}">New</span>
+          <span th:classappend="${!n.read} ? 'fw-semibold'" th:text="${n.message}">Message</span>
+        </td>
+        <td class="text-nowrap" th:text="${#temporals.format(n.createdAt, 'd MMM yyyy, HH:mm')}">1 Dec 2026, 09:00</td>
+        <td>
+          <a th:if="${n.ticketId != null}" th:href="@{/tickets/{id}(id=${n.ticketId})}">Open ticket</a>
+        </td>
+        <td>
+          <form class="m-0" th:if="${!n.read}" th:action="@{/notifications/{id}/read(id=${n.id})}" method="post">
+            <input th:replace="~{layout/fragments :: csrf}">
+            <button type="submit" class="btn btn-sm btn-outline-secondary">Mark as read</button>
+          </form>
+          <span class="text-body-secondary" th:if="${n.read}">Read</span>
+        </td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+</body>
+</html>
